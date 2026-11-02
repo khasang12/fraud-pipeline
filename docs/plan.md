@@ -5,7 +5,7 @@ RUNBOOK and CLAUDE.md are written. Still open: push to GitHub (the user creates 
 first CI run, and the full Sparkov dataset run. The arm64 PyFlink spike passed: the image
 compiles PyFlink 2.2.1 from source in about 7 minutes.
 
-Spec: `docs/spec.md`. Team milestone: the pipeline runs end to end by 2026-11-12. B and C need
+Spec: `docs/spec.md`. Team milestone: real detectors run end to end by 2026-11-13; code freeze 2026-11-20 ([team-plan.md](team-plan.md)). B and C need
 the starter kit (task 5) before they can start, so tasks 1 to 5 come first.
 
 Each task ends with a check that must pass before the next task starts.
@@ -118,9 +118,10 @@ Check: a teammate clones, runs `make env && make up && make smoke`, and it passe
 
 ## Not in this plan
 
-- Gateway simulator, real detectors, River model (B, C).
-- E1–E4 scripts and `make experiments-smoke` (C). I'll add the Makefile hook when C has
-  scripts.
+- Real detectors (B) and the River model (C).
+- Gateway simulator and experiment harness: moved to Member A on 2 Nov, see
+  [team-plan.md](team-plan.md).
+- E3 scoring script and report figures (C).
 - Prometheus/exporter for live Flink lag (deviation D4); add only if E1 needs it.
 
 ## Risks
