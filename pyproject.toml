@@ -1,0 +1,44 @@
+[project]
+name = "fraud-pipeline"
+version = "0.1.0"
+requires-python = ">=3.11,<3.12"
+
+[tool.poetry]
+# Not an installable package: services ship as Docker images; this env is for tests and tooling.
+package-mode = false
+
+[tool.poetry.group.dev.dependencies]
+confluent-kafka = "2.16.1"
+jsonschema = "4.26.0"
+mypy = "1.18.2"
+pytest = "8.4.2"
+ruff = "0.14.3"
+
+[build-system]
+requires = ["poetry-core>=2.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.pytest.ini_options]
+pythonpath = ["contracts", "generator", "flink-job"]
+testpaths = ["tests"]
+markers = ["integration: needs the stack running (make up)"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "S311"]
+
+[tool.mypy]
+files = ["contracts/contracts", "generator/replay.py", "flink-job/job/detectors.py", "flink-job/job/decision.py", "flink-job/job/model.py"]
+mypy_path = "contracts:flink-job"
+strict = true
+
+[tool.ruff.lint.isort]
+known-first-party = ["contracts", "job", "replay"]
+
+[tool.ruff.lint.per-file-ignores]
+# Integration tests shell out to `docker compose` with fixed argv.
+"tests/integration/*" = ["S603", "S607"]

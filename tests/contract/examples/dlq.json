@@ -1,0 +1,1 @@
+{"schema_version":1,"source_topic":"transactions.v1","raw":"{not json","error":"invalid JSON: Expecting property name enclosed in double quotes","failed_at":"2026-11-02T10:00:00.000Z","service":"flink-job"}

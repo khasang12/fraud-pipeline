@@ -1,0 +1,1 @@
+{"schema_version":1,"alert_id":"0b242abb623afc578575680df30655b9:VELOCITY","transaction_id":"0b242abb623afc578575680df30655b9","card_id":"9f2c1e7a5b3d4c6e8f0a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6","rule":"VELOCITY","details":{"count_60s":7},"event_time":"2019-01-01T00:00:18.000Z","created_at":"2026-11-02T10:00:00.149Z"}

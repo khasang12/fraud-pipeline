@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pipx install poetry==2.1.2
+      - run: poetry install --no-interaction
+      - run: make lint test
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: checks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pipx install poetry==2.1.2
+      - run: poetry install --no-interaction
+      # Random throwaway secrets; nothing in this job is reachable from outside the runner.
+      - run: make env
+      - run: make smoke
+      - if: failure()
+        run: docker compose logs --no-color --tail 200
