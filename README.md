@@ -11,7 +11,7 @@ model (Member C) are stubs that approve everything. Fill them in where shown bel
 
 Team docs: [technical spec](https://claude.ai/artifact/CED5taqjZNcZ6sRxnwuPFu) ·
 [project plan](https://claude.ai/artifact/AaXRhT6GCYWJ7PdAyr7DUf) ·
-[implementation spec](docs/spec.md) · [runbook](RUNBOOK.md)
+[implementation spec](docs/spec.md) · [team plan](docs/team-plan.md) · [runbook](RUNBOOK.md)
 
 ## Architecture
 
