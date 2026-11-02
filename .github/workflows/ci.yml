@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pipx install poetry==2.1.2
-      - run: poetry install --no-interaction
+      - run: make venv
       - run: make lint test
 
   smoke:
@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pipx install poetry==2.1.2
-      - run: poetry install --no-interaction
+      - run: make venv
       # Random throwaway secrets; nothing in this job is reachable from outside the runner.
       - run: make env
       - run: make smoke
