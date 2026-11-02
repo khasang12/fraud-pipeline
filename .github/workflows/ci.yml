@@ -34,6 +34,8 @@ jobs:
       - run: make venv
       # Random throwaway secrets; nothing in this job is reachable from outside the runner.
       - run: make env
+      # Private-repo runners have 2 CPUs; Docker rejects a cpus limit above that.
+      - run: sed -i 's/^TM_CPUS=.*/TM_CPUS=2/' .env
       - run: make smoke
       - if: failure()
         run: docker compose logs --no-color --tail 200
