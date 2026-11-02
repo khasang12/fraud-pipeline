@@ -161,7 +161,7 @@ services:
     cpus: ${GENERATOR_CPUS:-1}
     mem_limit: ${GENERATOR_MEM:-384m}
 
-  # gateway: (Member B) probe requests at 50/s into transactions.v1, wait up to 200 ms on
+  # gateway: (Member A) probe requests at 50/s into transactions.v1, wait up to 200 ms on
   # decisions.v1, fail open. Add it here with `profiles: [replay]` when ready.
 
 volumes:

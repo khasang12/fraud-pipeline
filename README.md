@@ -81,11 +81,15 @@ make replay DATA_FILE=/data/raw/fraudTrain.csv RATE=1000
 
 | Who | File | What to replace |
 |---|---|---|
-| B | `flink-job/job/detectors.py` | `velocity`, `impossible_travel`, `blacklist`. Each is `fn(txn, state) -> (alert or None, new_state)`, pure Python, unit-testable without Flink. Flink stores `state` per card with a 24 h TTL. |
-| B | `flink-job/job/decision.py` | `decide()` thresholds: rule hits and score to approve/review/decline |
-| B | `docker-compose.yml` | the commented `gateway` service |
+| B | `flink-job/job/detectors.py` | `velocity`, `impossible_travel`, and `blacklist` (Bloom filter). Each is `fn(txn, state) -> (alert or None, new_state)`, pure Python, unit-testable without Flink. Flink stores `state` per card with a 24 h TTL. |
+| B | `flink-job/job/decision.py` | `decide()` thresholds: rule hits and score to approve/review/decline. Set them with C. |
 | C | `flink-job/job/model.py` | `score(txn)` and `learn(label)` (River). Labels arrive 7 days of event time after their transaction. |
-| C | `tests/`, `Makefile` | E1–E4 scripts and an `experiments` target |
+| C | E3 scoring script | Accuracy against the harness output, plus every report figure from the harness CSVs |
+
+Member A owns the gateway simulator (the commented `gateway` service in
+`docker-compose.yml`) and the experiment harness (load sweep, latency capture,
+`docker stats`). B runs E2 and E4 with the harness, C runs E3. Dates and owners are in
+[docs/team-plan.md](docs/team-plan.md).
 
 The flow inside Flink is in `flink-job/job/main.py` (`FraudFunction`). You should not need
 to touch it. To add a detector, add it to `DETECTORS` and it gets its own keyed state.

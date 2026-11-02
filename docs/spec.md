@@ -23,9 +23,9 @@ In scope (Member A):
 Out of scope (owned by others, the skeleton leaves a stub or a hook):
 
 - Real detectors: velocity, impossible travel, Bloom blacklist (B).
-- Gateway simulator (B). Compose has a commented placeholder service.
+- Gateway simulator (A). Compose has a commented placeholder service.
 - River model and label learning (C). The skeleton routes labels to a stub `learn()`.
-- Experiment scripts E1–E4 and figures (C).
+- Experiment harness (A); E3 scoring script and report figures (C).
 
 Done when: from a clean clone, `make up` brings every service to healthy, `make smoke`
 replays 100 rows and gets 100 decisions on `decisions.v1`, and the rows show in ClickHouse
