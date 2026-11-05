@@ -19,7 +19,7 @@ requires = ["poetry-core>=2.0"]
 build-backend = "poetry.core.masonry.api"
 
 [tool.pytest.ini_options]
-pythonpath = ["contracts", "generator", "gateway", "flink-job"]
+pythonpath = ["contracts", "generator", "gateway", "harness", "flink-job"]
 testpaths = ["tests"]
 markers = ["integration: needs the stack running (make up)"]
 
@@ -32,13 +32,14 @@ select = ["E", "F", "I", "B", "UP", "S"]
 ignore = ["S101", "S311"]
 
 [tool.mypy]
-files = ["contracts/contracts", "generator/replay.py", "gateway/gateway.py", "flink-job/job/detectors.py", "flink-job/job/decision.py", "flink-job/job/model.py"]
+files = ["contracts/contracts", "generator/replay.py", "gateway/gateway.py", "harness/sweep.py", "flink-job/job/detectors.py", "flink-job/job/decision.py", "flink-job/job/model.py"]
 mypy_path = "contracts:flink-job"
 strict = true
 
 [tool.ruff.lint.isort]
-known-first-party = ["contracts", "gateway", "job", "replay"]
+known-first-party = ["contracts", "gateway", "job", "replay", "sweep"]
 
 [tool.ruff.lint.per-file-ignores]
 # Integration tests shell out to `docker compose` with fixed argv.
 "tests/integration/*" = ["S603", "S607"]
+"harness/*" = ["S603", "S607"]

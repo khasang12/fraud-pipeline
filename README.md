@@ -61,6 +61,7 @@ make replay RATE=50            # the 1,000-row sample at 50 events/s
 make replay LIMIT=500 RATE=0   # 500 rows as fast as possible
 make demo                      # scripted impossible-travel pair (NY, then LA 10 min later)
 make gateway DURATION=60       # 50 probes/s, wait 200 ms per decision, fail open; logs p50/p95/p99
+make sweep LABEL=e1           # load sweep with latency and docker stats into results/ (RUNBOOK)
 ```
 
 `make help` lists every target. `make down` stops the stack and keeps its data. `make reset`
@@ -88,7 +89,8 @@ make replay DATA_FILE=/data/raw/fraudTrain.csv RATE=1000
 | C | E3 scoring script | Accuracy against the harness output, plus every report figure from the harness CSVs |
 
 Member A owns the gateway simulator (`gateway/gateway.py`, `make gateway`) and the
-experiment harness (load sweep, latency capture, `docker stats`). B runs E2 and E4 with the harness, C runs E3. Dates and owners are in
+experiment harness (`harness/sweep.py`, `make sweep`: load sweep, latency capture,
+`docker stats`). B runs E2 and E4 with the harness, C runs E3. Dates and owners are in
 [docs/team-plan.md](docs/team-plan.md).
 
 Gateway probes use `gw-` ids and `gw-card-*` cards, and they land in ClickHouse with
