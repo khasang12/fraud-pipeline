@@ -4,8 +4,11 @@ KAFKA := $(COMPOSE) exec -T kafka /opt/kafka/bin
 LIMIT ?= 0
 RATE ?=
 DURATION ?= 60
+LABEL ?= sweep
+RATES ?= 1000,2500,5000,10000,15000
+STEP ?= 120
 
-.PHONY: help venv env check-env up down reset logs ps topics lag replay gateway demo smoke test lint sample
+.PHONY: help venv env check-env up down reset logs ps topics lag replay gateway sweep demo smoke test lint sample
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -54,6 +57,9 @@ replay: check-env ## replay CSV: make replay LIMIT=1000 RATE=5000
 
 gateway: check-env ## probe decisions with fail-open: make gateway DURATION=60
 	$(COMPOSE) run --rm --build gateway --duration $(DURATION)
+
+sweep: check-env ## load sweep into results/: make sweep LABEL=e1 RATES=1000,5000 STEP=120
+	poetry run python harness/sweep.py --label $(LABEL) --rates $(RATES) --step-seconds $(STEP)
 
 demo: check-env ## send the scripted impossible-travel pair
 	$(COMPOSE) run --rm generator --scenario impossible-travel

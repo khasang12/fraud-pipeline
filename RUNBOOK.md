@@ -15,6 +15,28 @@ How to run, check, demo, and fix the pipeline. Commands run from the repo root.
 `make up` is safe to repeat. It waits for health checks and submits the Flink job only if
 `fraud-pipeline` is not already running.
 
+| Service | URL (all ports bind to `127.0.0.1` only) |
+|---|---|
+| Flink UI | http://localhost:8081 |
+| Grafana | http://localhost:3000 (user `admin`, password `GRAFANA_ADMIN_PASSWORD` in `.env`) |
+| ClickHouse HTTP | http://localhost:8123 (user `fraud`, password `CLICKHOUSE_PASSWORD` in `.env`) |
+| Kafka (host clients) | `127.0.0.1:9094` |
+
+## Send traffic
+
+```sh
+make replay RATE=50            # the 1,000-row sample at 50 events/s
+make replay LIMIT=500 RATE=0   # 500 rows as fast as possible
+make replay DATA_FILE=/data/raw/fraudTrain.csv RATE=1000   # full dataset, see below
+make demo                      # scripted impossible-travel pair (NY, then LA 10 min later)
+make gateway DURATION=60       # 50 probes/s, wait 200 ms per decision, fail open; logs p50/p95/p99
+make sweep LABEL=e1            # load sweep into results/, see "Before an experiment"
+```
+
+Full dataset: download `fraudTrain.csv` from Kaggle (`kartik2112/fraud-detection`) into
+`data/raw/`, which git ignores. `DATA_FILE` is a path inside the container, where `./data`
+is mounted at `/data`.
+
 ## Is it healthy?
 
 ```sh
@@ -78,10 +100,20 @@ generator logs one JSON line every 5 s.
 ## Before an experiment (E1–E4)
 
 1. `make reset && make up` so state, offsets and tables start empty.
-2. Record the machine: CPU, RAM, OS, Docker memory, and the `.env` limits.
-3. Raise the limits in `.env` if Docker has more memory (`TM_MEM`, `TM_CPUS`,
+2. Raise the limits in `.env` if Docker has more memory (`TM_MEM`, `TM_CPUS`,
    `FLINK_PARALLELISM`, `TASK_SLOTS`), then `make up`.
-4. Load with `make replay DATA_FILE=/data/raw/fraudTrain.csv RATE=<n>`.
-5. Watch `make lag`. "Sustained" means flink-* lag stays flat for 5 minutes. Flink commits
-   offsets only on checkpoints, so lag moves in 10 s steps.
-6. Record `docker stats --no-stream` with every run.
+3. Put `fraudTrain.csv` in `data/raw/`. Without it the harness falls back to the 1,000-row
+   sample and every step ends early.
+4. Run `make sweep LABEL=<name>` (defaults: 1k, 2.5k, 5k, 10k, 15k events/s, 2 min each).
+   Override with `RATES=1000,5000 STEP=300`. Use a label per configuration, such as
+   `e4-bloom-on` and `e4-bloom-off`.
+5. Results go to `results/<UTC time>-<label>/`:
+   - `meta.json`: machine, Docker resources, `.env` limits (no secrets), git version.
+   - `steps.csv`: one row per rate: input rate, backlog when the replay stopped,
+     `kept_up`, drain time, decision and visibility latency p50/p95/p99 from ClickHouse,
+     gateway round trip p50/p95/p99 and fail-open count.
+   - `backlog.csv`: transactions without a decision yet, every 5 s.
+   - `docker_stats.csv`: CPU and memory per container, every 5 s.
+6. `kept_up` means less than one second of input was waiting when the step ended. For the
+   5-minute "sustained" claim in E1, run that rate alone with `STEP=300` and check that
+   `backlog.csv` stays flat.
