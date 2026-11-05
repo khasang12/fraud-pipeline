@@ -15,6 +15,28 @@ How to run, check, demo, and fix the pipeline. Commands run from the repo root.
 `make up` is safe to repeat. It waits for health checks and submits the Flink job only if
 `fraud-pipeline` is not already running.
 
+| Service | URL (all ports bind to `127.0.0.1` only) |
+|---|---|
+| Flink UI | http://localhost:8081 |
+| Grafana | http://localhost:3000 (user `admin`, password `GRAFANA_ADMIN_PASSWORD` in `.env`) |
+| ClickHouse HTTP | http://localhost:8123 (user `fraud`, password `CLICKHOUSE_PASSWORD` in `.env`) |
+| Kafka (host clients) | `127.0.0.1:9094` |
+
+## Send traffic
+
+```sh
+make replay RATE=50            # the 1,000-row sample at 50 events/s
+make replay LIMIT=500 RATE=0   # 500 rows as fast as possible
+make replay DATA_FILE=/data/raw/fraudTrain.csv RATE=1000   # full dataset, see below
+make demo                      # scripted impossible-travel pair (NY, then LA 10 min later)
+make gateway DURATION=60       # 50 probes/s, wait 200 ms per decision, fail open; logs p50/p95/p99
+make sweep LABEL=e1            # load sweep into results/, see "Before an experiment"
+```
+
+Full dataset: download `fraudTrain.csv` from Kaggle (`kartik2112/fraud-detection`) into
+`data/raw/`, which git ignores. `DATA_FILE` is a path inside the container, where `./data`
+is mounted at `/data`.
+
 ## Is it healthy?
 
 ```sh
