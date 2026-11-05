@@ -71,7 +71,7 @@ def test_replay_100_rows_gives_100_decisions():
     )
     seen: set[str] = set()
     deadline = time.monotonic() + 60
-    while seen < ids and time.monotonic() < deadline:
+    while not ids <= seen and time.monotonic() < deadline:
         msg = consumer.poll(1.0)
         if msg is not None and msg.error() is None:
             seen.add(json.loads(msg.value())["transaction_id"])

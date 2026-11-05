@@ -161,8 +161,21 @@ services:
     cpus: ${GENERATOR_CPUS:-1}
     mem_limit: ${GENERATOR_MEM:-384m}
 
-  # gateway: (Member A) probe requests at 50/s into transactions.v1, wait up to 200 ms on
-  # decisions.v1, fail open. Add it here with `profiles: [replay]` when ready.
+  # Probes at 50/s into transactions.v1, waits up to 200 ms on decisions.v1, fails open.
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    image: fraud-gateway:local
+    profiles: [replay]
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      GATEWAY_RATE: ${GATEWAY_RATE:-50}
+      GATEWAY_TIMEOUT_MS: ${GATEWAY_TIMEOUT_MS:-200}
+    depends_on:
+      kafka-init: {condition: service_completed_successfully}
+    cpus: ${GATEWAY_CPUS:-0.5}
+    mem_limit: ${GATEWAY_MEM:-256m}
 
 volumes:
   kafka-data:
