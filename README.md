@@ -60,6 +60,7 @@ Then open Grafana, find the **Fraud pipeline** dashboard, and run a replay:
 make replay RATE=50            # the 1,000-row sample at 50 events/s
 make replay LIMIT=500 RATE=0   # 500 rows as fast as possible
 make demo                      # scripted impossible-travel pair (NY, then LA 10 min later)
+make gateway DURATION=60       # 50 probes/s, wait 200 ms per decision, fail open; logs p50/p95/p99
 ```
 
 `make help` lists every target. `make down` stops the stack and keeps its data. `make reset`
@@ -86,10 +87,12 @@ make replay DATA_FILE=/data/raw/fraudTrain.csv RATE=1000
 | C | `flink-job/job/model.py` | `score(txn)` and `learn(label)` (River). Labels arrive 7 days of event time after their transaction. |
 | C | E3 scoring script | Accuracy against the harness output, plus every report figure from the harness CSVs |
 
-Member A owns the gateway simulator (the commented `gateway` service in
-`docker-compose.yml`) and the experiment harness (load sweep, latency capture,
-`docker stats`). B runs E2 and E4 with the harness, C runs E3. Dates and owners are in
+Member A owns the gateway simulator (`gateway/gateway.py`, `make gateway`) and the
+experiment harness (load sweep, latency capture, `docker stats`). B runs E2 and E4 with the harness, C runs E3. Dates and owners are in
 [docs/team-plan.md](docs/team-plan.md).
+
+Gateway probes use `gw-` ids and `gw-card-*` cards, and they land in ClickHouse with
+no labels. Filter out `transaction_id LIKE 'gw-%'` when scoring accuracy (E3).
 
 The flow inside Flink is in `flink-job/job/main.py` (`FraudFunction`). You should not need
 to touch it. To add a detector, add it to `DETECTORS` and it gets its own keyed state.

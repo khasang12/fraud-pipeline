@@ -3,8 +3,9 @@ COMPOSE := docker compose
 KAFKA := $(COMPOSE) exec -T kafka /opt/kafka/bin
 LIMIT ?= 0
 RATE ?=
+DURATION ?= 60
 
-.PHONY: help venv env check-env up down reset logs ps topics lag replay demo smoke test lint sample
+.PHONY: help venv env check-env up down reset logs ps topics lag replay gateway demo smoke test lint sample
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -50,6 +51,9 @@ lag: ## consumer lag for every group (Flink commits on checkpoint, every 10 s)
 
 replay: check-env ## replay CSV: make replay LIMIT=1000 RATE=5000
 	$(COMPOSE) run --rm --build generator --limit $(LIMIT) $(if $(RATE),--rate $(RATE))
+
+gateway: check-env ## probe decisions with fail-open: make gateway DURATION=60
+	$(COMPOSE) run --rm --build gateway --duration $(DURATION)
 
 demo: check-env ## send the scripted impossible-travel pair
 	$(COMPOSE) run --rm generator --scenario impossible-travel
