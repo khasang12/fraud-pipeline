@@ -10,14 +10,15 @@ focus on detectors and the model.
 
 ## Milestones
 
-| Date | Milestone |
-|---|---|
-| 2 Nov | Starter kit ready (done): Compose stack, contracts, generator, ClickHouse, Grafana, Flink skeleton, CI, smoke test |
-| 13 Nov | Real detectors and model run end to end |
-| 20 Nov | Code freeze, tag `v1.0` |
-| 25 Nov | Report sections and mini-project slides drafted |
-| 27 Nov | All video segments recorded |
-| 29 Nov | Everything submitted |
+| Date | Milestone | Status |
+|---|---|---|
+| 2 Nov | Starter kit ready (done): Compose stack, contracts, generator, ClickHouse, Grafana, Flink skeleton, CI, smoke test | Completed |
+| 13 Nov | Real detectors and model run end to end | Completed (6 Nov) |
+| 16 Nov | Experiments harness & figures (E1 scaling, E2 latency, E3 accuracy, E4 rules) | Completed (6 Nov) |
+| 20 Nov | Code freeze, tag `v1.0` | Ready |
+| 25 Nov | Report sections and mini-project slides drafted | In Progress |
+| 27 Nov | All video segments recorded | Upcoming |
+| 29 Nov | Everything submitted | Upcoming |
 
 ## Schedule
 
@@ -56,15 +57,15 @@ focus on detectors and the model.
 
 One person in charge (PIC) per feature.
 
-| Feature | PIC |
-|---|---|
-| Compose stack, Kafka, ClickHouse, Grafana (done) | A |
-| Generator and Sparkov replay (done) | A |
-| Starter kit, CI and smoke test (done) | A |
-| Gateway simulator and `decisions` round trip | A |
-| Experiment harness: load sweep, latency capture | A |
-| Flink rule detectors (velocity, impossible travel) | B |
-| Bloom blacklist | B |
-| `decide()` thresholds, with input from C | B |
-| River model with label delay | C |
-| E3 scoring script and all report figures | C |
+| Feature | PIC | Status |
+|---|---|---|
+| Compose stack, Kafka, ClickHouse, Grafana (done) | A | Completed |
+| Generator and Sparkov replay (done) | A | Completed |
+| Starter kit, CI and smoke test (done) | A | Completed |
+| Gateway simulator and `decisions` round trip | A | Completed |
+| Experiment harness: load sweep, latency capture | A | Completed |
+| Flink rule detectors (velocity, impossible travel) | B | Completed |
+| Bloom blacklist | B | Completed |
+| `decide()` thresholds, with input from C | B | Completed |
+| River model with label delay | C | Completed |
+| E3 scoring script and all report figures | C | Completed |

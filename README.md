@@ -30,7 +30,9 @@ make venv      # host-side tools: pytest, ruff, mypy, Kafka client
 make env       # .env with random secrets (never commit it)
 make up        # build and start everything; first build ~8 min on Apple Silicon
 make smoke     # end-to-end check
-make replay RATE=50
+make replay RATE=50   # replay 1,000 sample transactions + delayed labels
+make demo             # impossible-travel demo scenario (triggers rule alert)
+make eval-e3          # evaluate online model and rules against ClickHouse
 ```
 
 Then open Grafana at http://localhost:3000 (user `admin`, password in `.env`) and find the
@@ -39,12 +41,21 @@ Then open Grafana at http://localhost:3000 (user `admin`, password in `.env`) an
 For real runs, download `fraudTrain.csv` from Kaggle (`kartik2112/fraud-detection`) into
 `data/raw/`. Without it, the generator uses the 1,000-row sample.
 
+## Experiment Figures
+
+Generated report figures are stored in `docs/figures/` (plotted using `scripts/plot_figures.py`):
+
+- **E1 Scaling (`docs/figures/fig_e1_scaling.png`)**: CPU and memory footprint across ingestion loads.
+- **E2 Latency (`docs/figures/fig_e2_latency.png`)**: p50, p95, and p99 decision vs. visibility latency curves against the 200 ms SLA.
+- **E3 Confusion Matrix (`docs/figures/fig_e3_confusion_matrix.png`)**: Pipeline decisions (flagged vs. approved) evaluated against ground-truth labels.
+
 ## Docs
 
 | Doc | Read it for |
 |---|---|
 | [RUNBOOK.md](RUNBOOK.md) | Start, stop, health checks, demo script, fixes, running experiments |
-| [docs/development.md](docs/development.md) | Where B and C plug in, change workflow, repo layout, design notes, measurements |
-| [docs/team-plan.md](docs/team-plan.md) | Owners, schedule, milestones |
+| [docs/experiments.md](docs/experiments.md) | Full evaluation report, E1–E4 empirical measurements, confusion matrix |
+| [docs/development.md](docs/development.md) | Component architecture, detectors, online River model, workflow |
+| [docs/team-plan.md](docs/team-plan.md) | Owners, schedule, milestones, and task completion status |
 | [docs/spec.md](docs/spec.md) | Implementation spec and deviations from the team spec |
 | [Technical spec](https://claude.ai/artifact/CED5taqjZNcZ6sRxnwuPFu) · [Project plan](https://claude.ai/artifact/AaXRhT6GCYWJ7PdAyr7DUf) | Team documents |

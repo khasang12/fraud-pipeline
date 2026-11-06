@@ -61,6 +61,9 @@ gateway: check-env ## probe decisions with fail-open: make gateway DURATION=60
 sweep: check-env ## load sweep into results/: make sweep LABEL=e1 RATES=1000,5000 STEP=120
 	poetry run python harness/sweep.py --label $(LABEL) --rates $(RATES) --step-seconds $(STEP)
 
+eval-e3: check-env ## evaluate accuracy metrics from ClickHouse (E3)
+	poetry run python harness/eval_accuracy.py
+
 demo: check-env ## send the scripted impossible-travel pair
 	$(COMPOSE) run --rm generator --scenario impossible-travel
 
