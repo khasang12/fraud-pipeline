@@ -15,7 +15,7 @@ import uuid
 from collections import Counter
 from typing import Any
 
-from contracts import TOPICS, Transaction, now_iso
+from contracts import TOPICS, ContractError, Decision, Transaction, now_iso
 
 log = logging.getLogger("gateway")
 
@@ -26,6 +26,14 @@ PROBE_PREFIX = "gw-"
 PROBE_CARDS = 10_000
 CATEGORIES = ("grocery_pos", "shopping_net", "gas_transport", "food_dining")
 FORGET_AFTER = 60.0
+
+
+def parse_decision(value: bytes) -> Decision | None:
+    """Parse one Kafka decision through the shared contract; malformed decisions are ignored."""
+    try:
+        return Decision.from_json(value)
+    except (ContractError, UnicodeDecodeError):
+        return None
 
 
 def probe(seq: int, rng: random.Random) -> Transaction:
@@ -162,9 +170,12 @@ def run(args: argparse.Namespace) -> int:
         if value is not None and PROBE_PREFIX.encode() in value:
             arrived = time.monotonic()
             try:
-                d = json.loads(value)
-                tracker.decided(d["transaction_id"], d["decision"], arrived)
-            except (ValueError, KeyError, TypeError):
+                decision = parse_decision(value)
+                if decision is not None:
+                    tracker.decided(decision.transaction_id, decision.decision, arrived)
+                else:
+                    log.warning(json.dumps({"unreadable_decision": value[:200].decode(errors="replace")}))
+            except (KeyError, TypeError):
                 log.warning(json.dumps({"unreadable_decision": value[:200].decode(errors="replace")}))
         tracker.expire(time.monotonic())
         if time.monotonic() - last_log >= 5:

@@ -23,7 +23,7 @@ In scope (Member A):
 Out of scope (owned by others, the skeleton leaves a stub or a hook):
 
 - Real detectors: velocity, impossible travel, Bloom blacklist (B).
-- Gateway simulator (A). Compose has a commented placeholder service.
+- Gateway simulator (B).
 - River model and label learning (C). The skeleton routes labels to a stub `learn()`.
 - Experiment harness (A); E3 scoring script and report figures (C).
 

@@ -32,7 +32,7 @@ def test_decide_thresholds():
         alert_id="a1",
         transaction_id=TXN.transaction_id,
         card_id=TXN.card_id,
-        rule="velocity",
+        rule="VELOCITY",
         details={},
         event_time=TXN.event_time,
         created_at=now_iso(),
@@ -41,7 +41,7 @@ def test_decide_thresholds():
         alert_id="a2",
         transaction_id=TXN.transaction_id,
         card_id=TXN.card_id,
-        rule="impossible_travel",
+        rule="IMPOSSIBLE_TRAVEL",
         details={},
         event_time=TXN.event_time,
         created_at=now_iso(),
@@ -60,12 +60,12 @@ def test_decide_thresholds():
     # Velocity alert -> review
     d_alert_vel = decision.decide(TXN, [alert_vel], 0.1, model.MODEL_VERSION)
     assert d_alert_vel.decision == "review"
-    assert "velocity" in d_alert_vel.reasons
+    assert "VELOCITY" in d_alert_vel.reasons
 
     # Impossible travel -> hard decline even if model score is low
     d_alert_travel = decision.decide(TXN, [alert_travel], 0.05, model.MODEL_VERSION)
     assert d_alert_travel.decision == "decline"
-    assert "impossible_travel" in d_alert_travel.reasons
+    assert "IMPOSSIBLE_TRAVEL" in d_alert_travel.reasons
 
 
 def test_bad_message_becomes_dead_letter():

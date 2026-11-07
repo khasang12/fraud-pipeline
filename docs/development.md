@@ -13,9 +13,10 @@ For team members changing code. Start with the [README](../README.md), and see t
 | C | `harness/eval_accuracy.py` | E3 accuracy scoring script: queries ClickHouse, calculates TP/FP/TN/FN, Precision, Recall, F1, PR-AUC, ROC-AUC. Run with `make eval-e3`. | **Done** |
 | C | `scripts/plot_figures.py` | Experiment plotting script generating `fig_e1_scaling.png`, `fig_e2_latency.png`, and `fig_e3_confusion_matrix.png` in `docs/figures/`. | **Done** |
 
-Member A owns the gateway simulator (`gateway/gateway.py`, `make gateway`) and the
-experiment harness (`harness/sweep.py`, `make sweep`). B runs E2 and E4 with the harness,
-and C runs E3. Dates and owners are in [team-plan.md](team-plan.md).
+Member B owns the gateway simulator (`gateway/gateway.py`, `make gateway`) and the rule
+decision path. Member A owns the experiment harness (`harness/sweep.py`, `make sweep`).
+B runs E2 and E4 with the harness, and C runs E3. Dates and owners are in
+[team-plan.md](team-plan.md).
 
 Gateway probes use `gw-` ids and `gw-card-*` cards, and they land in ClickHouse with no
 labels. Filter out `transaction_id LIKE 'gw-%'` when scoring accuracy (E3).

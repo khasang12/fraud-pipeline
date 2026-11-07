@@ -58,7 +58,7 @@ def test_velocity_detector_triggers_after_five() -> None:
     txn6 = _make_txn("tx-vel-5", card, t0 + timedelta(seconds=35))
     alert6, state = velocity(txn6, state)
     assert alert6 is not None
-    assert alert6.rule == "velocity"
+    assert alert6.rule == "VELOCITY"
     assert alert6.details["count"] == 6
 
     # Subsequent transaction 70s later -> older transactions evicted -> no alert
@@ -87,7 +87,7 @@ def test_impossible_travel_triggers_above_900_kmh() -> None:
     )
     alert2, state = impossible_travel(txn_la, state)
     assert alert2 is not None
-    assert alert2.rule == "impossible_travel"
+    assert alert2.rule == "IMPOSSIBLE_TRAVEL"
     assert alert2.details["speed_kmh"] > 900.0
     assert alert2.details["distance_km"] > 3900.0
 
@@ -125,4 +125,4 @@ def test_blacklist_detector_bloom_filter() -> None:
     txn_bad = _make_txn("tx-bad", card_bad, t0)
     alert_bad, _ = blacklist(txn_bad, None)
     assert alert_bad is not None
-    assert alert_bad.rule == "blacklist"
+    assert alert_bad.rule == "BLACKLIST"
