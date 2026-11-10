@@ -24,9 +24,7 @@ def normalize_reasons(alerts: list[Alert]) -> list[str]:
 class DecisionPolicy:
     """Open/closed policy boundary: thresholds and rule precedence stay out of Flink integration."""
 
-    def decide(
-        self, txn: Transaction, alerts: list[Alert], score: float, model_version: str
-    ) -> Decision:
+    def decide(self, txn: Transaction, alerts: list[Alert], score: float, model_version: str) -> Decision:
         reasons = normalize_reasons(alerts)
         rule_names = set(reasons)
 

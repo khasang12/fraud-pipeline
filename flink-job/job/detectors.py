@@ -25,7 +25,7 @@ class Rule(str, Enum):
     BLACKLIST = "BLACKLIST"
 
     @classmethod
-    def from_detector(cls, name: str) -> "Rule":
+    def from_detector(cls, name: str) -> Rule:
         try:
             return cls[name.upper()]
         except KeyError as exc:
@@ -46,6 +46,7 @@ class DetectorRegistry(Mapping[str, Detector]):
 
     def __len__(self) -> int:
         return len(self._detectors)
+
 
 # Maximum physical speed threshold for card-present transactions in km/h
 MAX_TRAVEL_SPEED_KMH = 900.0
@@ -180,8 +181,10 @@ def blacklist(txn: Transaction, state: Any) -> tuple[Alert | None, Any]:
     return None, state
 
 
-DETECTORS = DetectorRegistry({
-    "velocity": velocity,
-    "impossible_travel": impossible_travel,
-    "blacklist": blacklist,
-})
+DETECTORS = DetectorRegistry(
+    {
+        "velocity": velocity,
+        "impossible_travel": impossible_travel,
+        "blacklist": blacklist,
+    }
+)
