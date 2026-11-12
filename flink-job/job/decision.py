@@ -6,8 +6,10 @@ from contracts import Alert, Decision, Transaction, now_iso
 
 DECLINE_SCORE_THRESHOLD = 0.85
 REVIEW_SCORE_THRESHOLD = 0.50
-HARD_DECLINE_RULES = frozenset({"IMPOSSIBLE_TRAVEL", "BLACKLIST"})
-REVIEW_RULES = frozenset({"VELOCITY"})
+HARD_DECLINE_RULES = frozenset({"BLACKLIST"})
+# Impossible travel only reviews: Sparkov has no real travel, so on fraudTrain it fires on
+# 1.55% of rows at 1.1% precision (spec D17).
+REVIEW_RULES = frozenset({"VELOCITY", "IMPOSSIBLE_TRAVEL"})
 
 
 def decide(txn: Transaction, alerts: list[Alert], score: float, model_version: str) -> Decision:
