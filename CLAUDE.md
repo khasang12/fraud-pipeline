@@ -8,7 +8,7 @@ and RUNBOOK.md for operations.
 HK261 Group 12 course project: real-time fraud detection, Kappa architecture. Owners:
 A (Kha Sang) = infra, contracts, generator, ClickHouse, Grafana; B (Nguyen Van Tam) = rules
 in `flink-job/job/detectors.py`, `decision.py`, gateway; C (Le Duc Phuong) = model in
-`flink-job/job/model.py`, experiments E1–E4. Code freeze 2026-11-26.
+`flink-job/job/model.py`, experiments E1–E4. Code freeze 2026-11-20.
 
 ## Commands
 
@@ -41,6 +41,9 @@ in `flink-job/job/detectors.py`, `decision.py`, gateway; C (Le Duc Phuong) = mod
 
 - PyFlink must run with `python.execution-mode: thread`. Process mode added 1–5 s of
   latency.
+- Thread mode deadlocks on pybind11 extensions (e.g. `scipy.spatial`, pulled in by River).
+  The job sits in INITIALIZING with no error. Keep the Flink job's Python deps pure Python
+  or plain C extensions, and use `py-spy dump` inside the TaskManager to find a hang.
 - `flink-submit` must go through `/docker-entrypoint.sh`, or `FLINK_PROPERTIES` never reach
   the client and the Python operator settings fall back to defaults.
 - The Kafka SQL connector JAR does not bundle `zstd-jni`; the image adds it.

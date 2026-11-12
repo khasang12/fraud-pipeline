@@ -23,7 +23,7 @@ In scope (Member A):
 Out of scope (owned by others, the skeleton leaves a stub or a hook):
 
 - Real detectors: velocity, impossible travel, Bloom blacklist (B).
-- Gateway simulator (A). Compose has a commented placeholder service.
+- Gateway simulator (B).
 - River model and label learning (C). The skeleton routes labels to a stub `learn()`.
 - Experiment harness (A); E3 scoring script and report figures (C).
 
@@ -255,6 +255,9 @@ D1–D7 were approved on 2026-11-02. The ones below came up during implementatio
 | D11 | MVs convert types | `*OrNull` parsers + `WHERE` drop malformed rows | One row that throws in an MV made ClickHouse retry the batch forever and stall the topic. |
 | D12 | Requirements with hashes | Exact `==` pins, no hashes | Each image has one direct dependency; hash files for apache-flink's large dependency tree add upkeep for little gain here. |
 | D13 | Resource defaults for 16 GB | Defaults for Docker Desktop with 8 GB (TM 2.5 GB, Grafana 768 MB) | Docker Desktop on the dev Mac has 8 GB. Grafana at 384 MB was OOM-killed. |
+| D14 | Model state survives recovery | The model and its pending-features buffer live in a Python module global per TaskManager, not in Flink state | Keeps `model.py` free of Flink imports. After a TaskManager restart the model relearns from scratch; E3 runs must not include a restart. |
+| D15 | Bloom filter of 1M blacklisted cards | Loaded at operator start from `BLACKLIST_FILE` (one hashed `card_id` per line, default `/data/blacklist.txt`); missing file = empty filter | No blacklist source exists in the dataset. Entries must be the HMAC `card_id` (D1), not raw card numbers. |
+| D16 | River model | Online logistic regression in `model.py`, standard library only (running standard scaling, one-hot strings, SGD log loss with L2, intercept starting at -4) | `river.linear_model` imports `scipy.spatial._distance_pybind`. That pybind11 module deadlocks on load in PyFlink thread mode (D8), which hung every Python operator. Found with py-spy on 2026-11-12. |
 
 ## 10. Security notes
 

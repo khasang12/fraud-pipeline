@@ -3,14 +3,19 @@
 For team members changing code. Start with the [README](../README.md), and see the
 [runbook](../RUNBOOK.md) for operations.
 
-## Where B and C plug in
+## Implementation Status for Members B and C
 
-| Who | File | What to replace |
-|---|---|---|
-| B | `flink-job/job/detectors.py` | `velocity`, `impossible_travel`, and `blacklist` (Bloom filter). Each is `fn(txn, state) -> (alert or None, new_state)`, pure Python, unit-testable without Flink. Flink stores `state` per card with a 24 h TTL. |
-| B | `flink-job/job/decision.py` | `decide()` thresholds: rule hits and score to approve/review/decline. Set them with C. |
-| C | `flink-job/job/model.py` | `score(txn)` and `learn(label)` (River). Labels arrive 7 days of event time after their transaction. |
-| C | E3 scoring script | Accuracy against the harness output, plus every report figure from the harness CSVs |
+| Who | File / Component | Deliverable | Status |
+|---|---|---|---|
+| B | `flink-job/job/detectors.py` | `velocity` (60s sliding window), `impossible_travel` (Haversine > 900 km/h), and `blacklist` (BloomFilter: 1M cards, ~1% FPR). Pure Python, unit tests in `tests/unit/test_detectors.py`. | **Done** |
+| B | `flink-job/job/decision.py` | `decide()` thresholds: rule hits (`impossible_travel`, `blacklist` -> `decline`; `velocity` -> `review`) and score (`score >= 0.85` -> `decline`, `score >= 0.50` -> `review`). | **Done** |
+| C | `flink-job/job/model.py` | `score(txn)` and `learn(label)` (online logistic regression, standard library only: running standard scaling, one-hot category, SGD with L2; see spec D16). Lazy initialization, delayed feedback FIFO buffer (50k entries) matching 7-day delayed `labels.v1`. | **Done** |
+| C | `harness/eval_accuracy.py` | E3 accuracy scoring script: queries ClickHouse, calculates TP/FP/TN/FN, Precision, Recall, F1, PR-AUC, ROC-AUC. Run with `make eval-e3`. | **Done** |
+| C | `scripts/plot_figures.py` | Experiment plotting script generating `fig_e1_scaling.png`, `fig_e2_latency.png`, and `fig_e3_confusion_matrix.png` in `docs/figures/`. | **Done** |
+
+The blacklist is read at operator start from `BLACKLIST_FILE` (default
+`/data/blacklist.txt`, one hashed `card_id` per line). Without the file the filter is empty
+and the `blacklist` rule never fires.
 
 Member A owns the gateway simulator (`gateway/gateway.py`, `make gateway`) and the
 experiment harness (`harness/sweep.py`, `make sweep`). B runs E2 and E4 with the harness,

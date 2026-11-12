@@ -1,7 +1,7 @@
 import random
 
 from contracts import Transaction
-from gateway import FORGET_AFTER, PROBE_CARDS, Tracker, probe
+from gateway import FORGET_AFTER, PROBE_CARDS, Tracker, parse_decision, probe
 
 
 def test_probe_passes_the_contract():
@@ -54,3 +54,7 @@ def test_report_percentiles():
     t.latencies = [float(i) for i in range(1, 101)]
     r = t.report()
     assert r["p50_ms"] == 50.5 and r["p99_ms"] == 99.0
+
+
+def test_parse_decision_rejects_invalid_contract_data():
+    assert parse_decision(b'{"schema_version":1,"transaction_id":"x"}') is None

@@ -25,6 +25,49 @@ def test_decide_without_alerts_approves():
     assert d.decision == "approve" and d.reasons == [] and d.transaction_id == TXN.transaction_id
 
 
+def test_decide_thresholds():
+    from contracts import Alert, now_iso
+
+    alert_vel = Alert(
+        alert_id="a1",
+        transaction_id=TXN.transaction_id,
+        card_id=TXN.card_id,
+        rule="VELOCITY",
+        details={},
+        event_time=TXN.event_time,
+        created_at=now_iso(),
+    )
+    alert_travel = Alert(
+        alert_id="a2",
+        transaction_id=TXN.transaction_id,
+        card_id=TXN.card_id,
+        rule="IMPOSSIBLE_TRAVEL",
+        details={},
+        event_time=TXN.event_time,
+        created_at=now_iso(),
+    )
+
+    # Moderate score -> review
+    d_score_mid = decision.decide(TXN, [], 0.65, model.MODEL_VERSION)
+    assert d_score_mid.decision == "review"
+    assert "ELEVATED_MODEL_SCORE" in d_score_mid.reasons
+
+    # High score -> decline
+    d_score_high = decision.decide(TXN, [], 0.90, model.MODEL_VERSION)
+    assert d_score_high.decision == "decline"
+    assert "HIGH_MODEL_SCORE" in d_score_high.reasons
+
+    # Velocity alert -> review
+    d_alert_vel = decision.decide(TXN, [alert_vel], 0.1, model.MODEL_VERSION)
+    assert d_alert_vel.decision == "review"
+    assert "VELOCITY" in d_alert_vel.reasons
+
+    # Impossible travel -> hard decline even if model score is low
+    d_alert_travel = decision.decide(TXN, [alert_travel], 0.05, model.MODEL_VERSION)
+    assert d_alert_travel.decision == "decline"
+    assert "IMPOSSIBLE_TRAVEL" in d_alert_travel.reasons
+
+
 def test_bad_message_becomes_dead_letter():
     raw = '{"schema_version":1,"transaction_id":"x"}'
     with pytest.raises(ContractError) as e:

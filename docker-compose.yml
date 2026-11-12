@@ -8,6 +8,8 @@ x-flink: &flink
   environment:
     KAFKA_BOOTSTRAP: kafka:9092
     FLINK_PARALLELISM: ${FLINK_PARALLELISM:-1}
+    # One card_id per line; a missing file means an empty blacklist.
+    BLACKLIST_FILE: ${BLACKLIST_FILE:-/data/blacklist.txt}
     # Latency over throughput: PyFlink batches Python calls for up to 1 s by default and
     # network buffers wait up to 100 ms, which alone blow the 200 ms decision budget.
     FLINK_PROPERTIES: |
@@ -27,6 +29,7 @@ x-flink: &flink
       execution.buffer-timeout.interval: ${BUFFER_TIMEOUT:-5 ms}
   volumes:
     - flink-checkpoints:/flink-checkpoints
+    - ./data:/data:ro
 
 services:
   kafka:
