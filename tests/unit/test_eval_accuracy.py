@@ -85,3 +85,17 @@ def test_evaluate_records_summary() -> None:
     report = format_report(summary)
     assert "EXPERIMENT E3: FRAUD ACCURACY EVALUATION" in report
     assert "FLAGGED TRANSACTIONS" in report
+
+
+def test_auc_metrics_tied_scores_ignore_row_order() -> None:
+    fraud_first = [(0.02, True), (0.02, False), (0.02, False), (0.02, False)]
+    fraud_last = list(reversed(fraud_first))
+    assert compute_auc_metrics(fraud_first) == compute_auc_metrics(fraud_last) == (0.25, 0.5)
+
+
+def test_auc_metrics_partial_ties() -> None:
+    # One fraud above all legit rows, one fraud tied with one legit row.
+    rows = [(0.9, True), (0.5, False), (0.5, True), (0.1, False)]
+    pr_auc, roc_auc = compute_auc_metrics(rows)
+    assert roc_auc == 0.875  # 3.5 of 4 fraud/legit pairs ranked correctly, tie counts 0.5
+    assert pr_auc == round(0.5 * 1.0 + 0.5 * (2 / 3), 4)

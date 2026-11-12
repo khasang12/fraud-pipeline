@@ -14,6 +14,7 @@ import sys
 import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -88,34 +89,19 @@ def compute_auc_metrics(scores_and_labels: list[tuple[float, bool]]) -> tuple[fl
     if positives == 0 or negatives == 0:
         return 0.0, 0.0
 
-    # PR-AUC / Average Precision
-    tp = 0
-    fp = 0
-    ap = 0.0
-    for _, is_fraud in sorted_items:
-        if is_fraud:
-            tp += 1
-            ap += tp / (tp + fp)
-        else:
-            fp += 1
-    pr_auc = ap / positives
-
-    # ROC-AUC via trapezoidal rule
-    tp = 0
-    fp = 0
-    prev_fpr = 0.0
-    prev_tpr = 0.0
-    roc_auc = 0.0
-    for _, is_fraud in sorted_items:
-        if is_fraud:
-            tp += 1
-        else:
-            fp += 1
-        fpr = fp / negatives
-        tpr = tp / positives
-        roc_auc += (fpr - prev_fpr) * (tpr + prev_tpr) / 2.0
-        prev_fpr = fpr
-        prev_tpr = tpr
+    # Equal scores form one threshold step, so the result does not depend on row order.
+    tp = fp = 0
+    pr_auc = roc_auc = 0.0
+    prev_tpr = prev_fpr = 0.0
+    for _, group in groupby(sorted_items, key=lambda x: x[0]):
+        labels = [is_fraud for _, is_fraud in group]
+        group_tp = sum(labels)
+        tp += group_tp
+        fp += len(labels) - group_tp
+        tpr, fpr = tp / positives, fp / negatives
+        pr_auc += (tpr - prev_tpr) * tp / (tp + fp)  # average precision
+        roc_auc += (fpr - prev_fpr) * (tpr + prev_tpr) / 2.0  # trapezoid
+        prev_tpr, prev_fpr = tpr, fpr
 
     return round(pr_auc, 4), round(roc_auc, 4)
 
