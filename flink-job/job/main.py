@@ -5,10 +5,9 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from pyflink.common import Duration, Types, WatermarkStrategy
+from pyflink.common import Types, WatermarkStrategy
 from pyflink.common.serialization import SimpleStringSchema
 from pyflink.common.time import Time
-from pyflink.common.watermark_strategy import TimestampAssigner
 from pyflink.datastream import (
     CheckpointingMode,
     KeyedCoProcessFunction,
@@ -27,7 +26,7 @@ from pyflink.datastream.connectors.kafka import (
 )
 from pyflink.datastream.state import StateTtlConfig, ValueStateDescriptor
 
-from contracts import TOPICS, ContractError, DeadLetter, Label, Transaction, parse_iso
+from contracts import TOPICS, ContractError, DeadLetter, Label, Transaction
 from job import decision, model
 from job.detectors import DETECTORS, load_blacklist
 
@@ -45,11 +44,6 @@ class Parse(ProcessFunction):  # type: ignore[misc]
             yield self.cls.from_json(value)
         except ContractError as e:
             yield DLQ, DeadLetter.of(self.topic, value, str(e), SERVICE).to_json()
-
-
-class EventTime(TimestampAssigner):  # type: ignore[misc]
-    def extract_timestamp(self, value: Transaction | Label, record_timestamp: int) -> int:
-        return int(parse_iso(value.event_time).timestamp() * 1000)
 
 
 class FraudFunction(KeyedCoProcessFunction):  # type: ignore[misc]
@@ -115,12 +109,9 @@ def parsed(env: StreamExecutionEnvironment, bootstrap: str, name: str, cls: type
     topic = TOPICS[name]
     raw = env.from_source(source(bootstrap, topic), WatermarkStrategy.no_watermarks(), f"kafka-{name}")
     stream = raw.process(Parse(cls, topic)).name(f"parse-{name}")
-    watermarks = (
-        WatermarkStrategy.for_bounded_out_of_orderness(Duration.of_seconds(5))
-        .with_idleness(Duration.of_seconds(30))
-        .with_timestamp_assigner(EventTime())
-    )
-    return stream.assign_timestamps_and_watermarks(watermarks), stream.get_side_output(DLQ)
+    # No event-time watermarks: nothing uses them (no windows or timers), and the
+    # timestamp assigner added two Python operators per record; removing it gave +58% throughput (spec D18).
+    return stream, stream.get_side_output(DLQ)
 
 
 def main() -> None:
