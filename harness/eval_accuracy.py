@@ -19,7 +19,13 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+for sub in ("contracts", "flink-job"):
+    sys.path.insert(0, str(ROOT / sub))
+
+from job.decision import HARD_DECLINE_RULES, REVIEW_RULES, REVIEW_SCORE_THRESHOLD  # noqa: E402
+
 DEFAULT_CLICKHOUSE_URL = "http://127.0.0.1:8123"
+RULES = HARD_DECLINE_RULES | REVIEW_RULES
 
 log = logging.getLogger("eval_accuracy")
 
@@ -45,6 +51,9 @@ class EvaluationSummary:
     fraud_rate: float
     metrics_flagged: BinaryMetrics  # Flagged = decline or review
     metrics_declined_only: BinaryMetrics  # Strict decline only
+    # Ablation, from the same decisions: what each half of decide() flags on its own
+    metrics_rules_only: BinaryMetrics  # any rule alert in reasons
+    metrics_model_only: BinaryMetrics  # score >= REVIEW_SCORE_THRESHOLD
     pr_auc: float
     roc_auc: float
 
@@ -112,40 +121,15 @@ def evaluate_records(records: list[dict[str, Any]]) -> EvaluationSummary:
     fraud_count = sum(1 for r in records if bool(r.get("is_fraud")))
     legit_count = total - fraud_count
 
-    # 1. Flagged = decline or review
-    tp_flagged = fp_flagged = tn_flagged = fn_flagged = 0
-    # 2. Strict decline only
-    tp_declined = fp_declined = tn_declined = fn_declined = 0
+    scores_and_labels = [(float(r.get("score", 0.0)), bool(r.get("is_fraud"))) for r in records]
+    decisions = [str(r.get("decision", "approve")) for r in records]
+    labels = [y for _, y in scores_and_labels]
 
-    scores_and_labels: list[tuple[float, bool]] = []
-
-    for r in records:
-        is_fraud = bool(r.get("is_fraud"))
-        decision = str(r.get("decision", "approve"))
-        score = float(r.get("score", 0.0))
-        scores_and_labels.append((score, is_fraud))
-
-        # Flagged evaluation (decline + review)
-        flagged = decision in {"decline", "review"}
-        if is_fraud and flagged:
-            tp_flagged += 1
-        elif not is_fraud and flagged:
-            fp_flagged += 1
-        elif not is_fraud and not flagged:
-            tn_flagged += 1
-        else:
-            fn_flagged += 1
-
-        # Strict decline evaluation
-        declined = decision == "decline"
-        if is_fraud and declined:
-            tp_declined += 1
-        elif not is_fraud and declined:
-            fp_declined += 1
-        elif not is_fraud and not declined:
-            tn_declined += 1
-        else:
-            fn_declined += 1
+    def metrics(predicted: list[bool]) -> BinaryMetrics:
+        tp = sum(p and y for p, y in zip(predicted, labels, strict=True))
+        fp = sum(p and not y for p, y in zip(predicted, labels, strict=True))
+        fn = sum(y and not p for p, y in zip(predicted, labels, strict=True))
+        return compute_binary_metrics(tp, fp, total - tp - fp - fn, fn)
 
     pr_auc, roc_auc = compute_auc_metrics(scores_and_labels)
 
@@ -154,8 +138,10 @@ def evaluate_records(records: list[dict[str, Any]]) -> EvaluationSummary:
         fraud_samples=fraud_count,
         legit_samples=legit_count,
         fraud_rate=round(fraud_count / total, 4) if total > 0 else 0.0,
-        metrics_flagged=compute_binary_metrics(tp_flagged, fp_flagged, tn_flagged, fn_flagged),
-        metrics_declined_only=compute_binary_metrics(tp_declined, fp_declined, tn_declined, fn_declined),
+        metrics_flagged=metrics([d in {"decline", "review"} for d in decisions]),
+        metrics_declined_only=metrics([d == "decline" for d in decisions]),
+        metrics_rules_only=metrics([bool(RULES & set(r.get("reasons") or [])) for r in records]),
+        metrics_model_only=metrics([s >= REVIEW_SCORE_THRESHOLD for s, _ in scores_and_labels]),
         pr_auc=pr_auc,
         roc_auc=roc_auc,
     )
@@ -220,8 +206,18 @@ def format_report(summary: EvaluationSummary) -> str:
         f"   Recall     : {f_dec.recall * 100:.2f}%",
         f"   F1-Score   : {f_dec.f1:.4f}",
         f"   False Pos  : {f_dec.fpr * 100:.2f}%",
-        "============================================================",
+        "------------------------------------------------------------",
+        f"3. ABLATION (flagged; model at score >= {REVIEW_SCORE_THRESHOLD})",
+        f"   {'':<10} {'Precision':>10} {'Recall':>8} {'F1':>7} {'FPR':>7}",
     ]
+    for name, m in (
+        ("Rules", summary.metrics_rules_only),
+        ("Model", summary.metrics_model_only),
+        ("Combined", summary.metrics_flagged),
+    ):
+        prec, rec, fpr = m.precision * 100, m.recall * 100, m.fpr * 100
+        lines.append(f"   {name:<10} {prec:>9.2f}% {rec:>7.2f}% {m.f1:>7.4f} {fpr:>6.2f}%")
+    lines.append("============================================================")
     return "\n".join(lines)
 
 

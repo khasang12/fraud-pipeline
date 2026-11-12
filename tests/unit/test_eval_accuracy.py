@@ -99,3 +99,23 @@ def test_auc_metrics_partial_ties() -> None:
     pr_auc, roc_auc = compute_auc_metrics(rows)
     assert roc_auc == 0.875  # 3.5 of 4 fraud/legit pairs ranked correctly, tie counts 0.5
     assert pr_auc == round(0.5 * 1.0 + 0.5 * (2 / 3), 4)
+
+
+def test_ablation_splits_rules_and_model() -> None:
+    from job.decision import REVIEW_SCORE_THRESHOLD
+
+    high, low = REVIEW_SCORE_THRESHOLD + 0.01, REVIEW_SCORE_THRESHOLD / 2
+    records = [
+        # Rule alone catches fraud; the model misses it.
+        {"decision": "decline", "score": low, "reasons": ["IMPOSSIBLE_TRAVEL"], "is_fraud": True},
+        # Model alone catches fraud; model-only reasons do not count as rules.
+        {"decision": "review", "score": high, "reasons": ["ELEVATED_MODEL_SCORE"], "is_fraud": True},
+        # Rule false positive.
+        {"decision": "review", "score": low, "reasons": ["VELOCITY"], "is_fraud": False},
+        {"decision": "approve", "score": low, "reasons": [], "is_fraud": False},
+    ]
+    s = evaluate_records(records)
+    assert (s.metrics_rules_only.tp, s.metrics_rules_only.fp, s.metrics_rules_only.fn) == (1, 1, 1)
+    assert (s.metrics_model_only.tp, s.metrics_model_only.fp, s.metrics_model_only.fn) == (1, 0, 1)
+    assert (s.metrics_flagged.tp, s.metrics_flagged.fp, s.metrics_flagged.fn) == (2, 1, 0)
+    assert "ABLATION" in format_report(s)
