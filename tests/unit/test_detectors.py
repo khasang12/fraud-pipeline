@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from contracts import Transaction, iso, now_iso
 from job.detectors import (
@@ -10,6 +11,7 @@ from job.detectors import (
     blacklist,
     haversine_km,
     impossible_travel,
+    load_blacklist,
     velocity,
 )
 
@@ -126,3 +128,26 @@ def test_blacklist_detector_bloom_filter() -> None:
     alert_bad, _ = blacklist(txn_bad, None)
     assert alert_bad is not None
     assert alert_bad.rule == "BLACKLIST"
+
+
+def test_load_blacklist_from_file(tmp_path: Path) -> None:
+    path = tmp_path / "blacklist.txt"
+    path.write_text("# comment\ncard-file-1\n\ncard-file-2\n")
+    assert load_blacklist(str(path)) == 2
+    t0 = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
+    alert, _ = blacklist(_make_txn("tx-file", "card-file-2", t0), None)
+    assert alert is not None
+
+
+def test_load_blacklist_missing_file_is_empty(tmp_path: Path) -> None:
+    assert load_blacklist(str(tmp_path / "absent.txt")) == 0
+    assert load_blacklist("") == 0
+
+
+def test_impossible_travel_out_of_order_keeps_newer_baseline() -> None:
+    t0 = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
+    _, state = impossible_travel(_make_txn("tx-new", "card-ooo", t0), None)
+    late = _make_txn("tx-late", "card-ooo", t0 - timedelta(hours=1), lat=34.0522, lon=-118.2437)
+    alert, new_state = impossible_travel(late, state)
+    assert alert is None
+    assert new_state == state

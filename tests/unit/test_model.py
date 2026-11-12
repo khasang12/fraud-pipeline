@@ -20,7 +20,7 @@ def _reset_model_state() -> None:
 
 
 def test_model_version_matches_convention() -> None:
-    assert model.MODEL_VERSION == "river-lr-1"
+    assert model.MODEL_VERSION == "sgd-lr-1"
 
 
 def test_extract_features_keys_and_values() -> None:
@@ -132,3 +132,13 @@ def test_buffer_stays_bounded() -> None:
     # Newest transactions (15..19) should be retained
     for i in range(15, 20):
         assert f"txn-{i}" in m.pending_features
+
+
+def test_learning_legit_examples_lowers_score() -> None:
+    m = OnlineFraudModel()
+    s_before = m.score(TXN_SAMPLE)
+    for i in range(20):
+        t = Transaction.from_json(TXN_JSON.replace(TXN_SAMPLE.transaction_id, f"legit-{i}"))
+        m.score(t)
+        m.learn(Label(t.transaction_id, t.card_id, False, t.event_time, now_iso()))
+    assert m.score(TXN_SAMPLE) < s_before

@@ -9,14 +9,17 @@ For team members changing code. Start with the [README](../README.md), and see t
 |---|---|---|---|
 | B | `flink-job/job/detectors.py` | `velocity` (60s sliding window), `impossible_travel` (Haversine > 900 km/h), and `blacklist` (BloomFilter: 1M cards, ~1% FPR). Pure Python, unit tests in `tests/unit/test_detectors.py`. | **Done** |
 | B | `flink-job/job/decision.py` | `decide()` thresholds: rule hits (`impossible_travel`, `blacklist` -> `decline`; `velocity` -> `review`) and score (`score >= 0.85` -> `decline`, `score >= 0.50` -> `review`). | **Done** |
-| C | `flink-job/job/model.py` | `score(txn)` and `learn(label)` (River `LogisticRegression` with `StandardScaler` & `OneHotEncoder`). Lazy initialization, delayed feedback FIFO buffer (50k entries) matching 7-day delayed `labels.v1`. | **Done** |
+| C | `flink-job/job/model.py` | `score(txn)` and `learn(label)` (online logistic regression, standard library only: running standard scaling, one-hot category, SGD with L2; see spec D16). Lazy initialization, delayed feedback FIFO buffer (50k entries) matching 7-day delayed `labels.v1`. | **Done** |
 | C | `harness/eval_accuracy.py` | E3 accuracy scoring script: queries ClickHouse, calculates TP/FP/TN/FN, Precision, Recall, F1, PR-AUC, ROC-AUC. Run with `make eval-e3`. | **Done** |
 | C | `scripts/plot_figures.py` | Experiment plotting script generating `fig_e1_scaling.png`, `fig_e2_latency.png`, and `fig_e3_confusion_matrix.png` in `docs/figures/`. | **Done** |
 
-Member B owns the gateway simulator (`gateway/gateway.py`, `make gateway`) and the rule
-decision path. Member A owns the experiment harness (`harness/sweep.py`, `make sweep`).
-B runs E2 and E4 with the harness, and C runs E3. Dates and owners are in
-[team-plan.md](team-plan.md).
+The blacklist is read at operator start from `BLACKLIST_FILE` (default
+`/data/blacklist.txt`, one hashed `card_id` per line). Without the file the filter is empty
+and the `blacklist` rule never fires.
+
+Member A owns the gateway simulator (`gateway/gateway.py`, `make gateway`) and the
+experiment harness (`harness/sweep.py`, `make sweep`). B runs E2 and E4 with the harness,
+and C runs E3. Dates and owners are in [team-plan.md](team-plan.md).
 
 Gateway probes use `gw-` ids and `gw-card-*` cards, and they land in ClickHouse with no
 labels. Filter out `transaction_id LIKE 'gw-%'` when scoring accuracy (E3).

@@ -29,7 +29,7 @@ from pyflink.datastream.state import StateTtlConfig, ValueStateDescriptor
 
 from contracts import TOPICS, ContractError, DeadLetter, Label, Transaction, parse_iso
 from job import decision, model
-from job.detectors import DETECTORS
+from job.detectors import DETECTORS, load_blacklist
 
 SERVICE = "flink-job"
 DLQ = OutputTag("dlq", Types.STRING())
@@ -56,6 +56,7 @@ class FraudFunction(KeyedCoProcessFunction):  # type: ignore[misc]
     """Per card: run every detector, score, decide. Labels feed the model."""
 
     def open(self, ctx: RuntimeContext) -> None:
+        load_blacklist(os.environ.get("BLACKLIST_FILE", ""))
         ttl = StateTtlConfig.new_builder(Time.hours(24)).build()
         self.state = {}
         for name in DETECTORS:

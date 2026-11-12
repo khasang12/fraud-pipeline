@@ -10,42 +10,13 @@ from __future__ import annotations
 
 import hashlib
 import math
-from collections.abc import Callable, Iterator, Mapping
-from enum import Enum
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from contracts import Alert, Transaction, now_iso, parse_iso
 
 Detector = Callable[[Transaction, Any], tuple[Alert | None, Any]]
-
-
-class Rule(str, Enum):
-    VELOCITY = "VELOCITY"
-    IMPOSSIBLE_TRAVEL = "IMPOSSIBLE_TRAVEL"
-    BLACKLIST = "BLACKLIST"
-
-    @classmethod
-    def from_detector(cls, name: str) -> Rule:
-        try:
-            return cls[name.upper()]
-        except KeyError as exc:
-            raise ValueError(f"unknown detector rule: {name}") from exc
-
-
-class DetectorRegistry(Mapping[str, Detector]):
-    """Immutable-by-convention registry used by Flink without coupling detectors to PyFlink."""
-
-    def __init__(self, detectors: Mapping[str, Detector]) -> None:
-        self._detectors = dict(detectors)
-
-    def __getitem__(self, name: str) -> Detector:
-        return self._detectors[name]
-
-    def __iter__(self) -> Iterator[str]:
-        return iter(self._detectors)
-
-    def __len__(self) -> int:
-        return len(self._detectors)
 
 
 # Maximum physical speed threshold for card-present transactions in km/h
@@ -56,14 +27,13 @@ VELOCITY_WINDOW_SECONDS = 60.0
 VELOCITY_MAX_COUNT = 5
 
 
-def make_alert(txn: Transaction, detector_name: str, details: dict[str, Any]) -> Alert:
+def make_alert(txn: Transaction, rule: str, details: dict[str, Any]) -> Alert:
     # Deterministic id, so a replayed alert collapses in ClickHouse's ReplacingMergeTree.
-    rule = Rule.from_detector(detector_name)
     return Alert(
-        alert_id=f"{txn.transaction_id}:{rule.value}",
+        alert_id=f"{txn.transaction_id}:{rule}",
         transaction_id=txn.transaction_id,
         card_id=txn.card_id,
-        rule=rule.value,
+        rule=rule,
         details=details,
         event_time=txn.event_time,
         created_at=now_iso(),
@@ -97,7 +67,7 @@ def velocity(txn: Transaction, state: Any) -> tuple[Alert | None, Any]:
             "threshold": VELOCITY_MAX_COUNT,
             "window_seconds": VELOCITY_WINDOW_SECONDS,
         }
-        return make_alert(txn, "velocity", details), window_timestamps
+        return make_alert(txn, "VELOCITY", details), window_timestamps
 
     return None, window_timestamps
 
@@ -116,6 +86,9 @@ def impossible_travel(txn: Transaction, state: Any) -> tuple[Alert | None, Any]:
 
     prev_time = parse_iso(str(state["time"]))
     dt_seconds = (current_time - prev_time).total_seconds()
+    # An out-of-order event must not replace the newer baseline location.
+    if dt_seconds < 0:
+        return None, state
 
     # If subsequent event is later in time, verify travel speed
     if dt_seconds > 0:
@@ -131,7 +104,7 @@ def impossible_travel(txn: Transaction, state: Any) -> tuple[Alert | None, Any]:
                 "prev_lon": float(state["lon"]),
                 "prev_time": state["time"],
             }
-            return make_alert(txn, "impossible_travel", details), current_loc
+            return make_alert(txn, "IMPOSSIBLE_TRAVEL", details), current_loc
 
     return None, current_loc
 
@@ -169,6 +142,21 @@ def add_to_blacklist(card_id: str) -> None:
     BLACKLIST_FILTER.add(card_id)
 
 
+def load_blacklist(path: str) -> int:
+    """Add one card_id per line from `path`; a missing file leaves the filter empty."""
+    file = Path(path)
+    if not path or not file.is_file():
+        return 0
+    count = 0
+    with file.open() as f:
+        for line in f:
+            card_id = line.strip()
+            if card_id and not card_id.startswith("#"):
+                add_to_blacklist(card_id)
+                count += 1
+    return count
+
+
 def blacklist(txn: Transaction, state: Any) -> tuple[Alert | None, Any]:
     """Bloom filter lookup of card_id. Not per-card state."""
     if txn.card_id in BLACKLIST_FILTER:
@@ -176,15 +164,13 @@ def blacklist(txn: Transaction, state: Any) -> tuple[Alert | None, Any]:
             "reason": "Card ID found in blacklist Bloom filter",
             "card_id": txn.card_id,
         }
-        return make_alert(txn, "blacklist", details), state
+        return make_alert(txn, "BLACKLIST", details), state
 
     return None, state
 
 
-DETECTORS = DetectorRegistry(
-    {
-        "velocity": velocity,
-        "impossible_travel": impossible_travel,
-        "blacklist": blacklist,
-    }
-)
+DETECTORS: dict[str, Detector] = {
+    "velocity": velocity,
+    "impossible_travel": impossible_travel,
+    "blacklist": blacklist,
+}

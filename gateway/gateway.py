@@ -169,13 +169,10 @@ def run(args: argparse.Namespace) -> int:
         value = msg.value() if msg is not None and msg.error() is None else None
         if value is not None and PROBE_PREFIX.encode() in value:
             arrived = time.monotonic()
-            try:
-                decision = parse_decision(value)
-                if decision is not None:
-                    tracker.decided(decision.transaction_id, decision.decision, arrived)
-                else:
-                    log.warning(json.dumps({"unreadable_decision": value[:200].decode(errors="replace")}))
-            except (KeyError, TypeError):
+            decision = parse_decision(value)
+            if decision is not None:
+                tracker.decided(decision.transaction_id, decision.decision, arrived)
+            else:
                 log.warning(json.dumps({"unreadable_decision": value[:200].decode(errors="replace")}))
         tracker.expire(time.monotonic())
         if time.monotonic() - last_log >= 5:
