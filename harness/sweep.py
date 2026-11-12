@@ -240,7 +240,6 @@ def main(argv: list[str] | None = None) -> int:
     if any(r <= 0 for r in rates) or args.step_seconds <= 0:
         p.error("rates and --step-seconds must be > 0")
 
-    env = read_env(ROOT / ".env")
     data_file = "/data/raw/fraudTrain.csv" if FULL_DATA.exists() else ""
     if args.data_file:
         # The generator container mounts ./data at /data, so only files under data/ are reachable.
@@ -261,6 +260,8 @@ def main(argv: list[str] | None = None) -> int:
             note = f"  ENDS {st['short_s']} s EARLY" if st["short_s"] else ""
             print(f"step {st['rate']:>6}/s  skip {st['skip']:>9,}  rows {st['rows']:>9,}{note}")
         return 0
+    # Read after validation and --dry-run, so neither needs .env (CI has none).
+    env = read_env(ROOT / ".env")
     stack = Stack(env)
     sh(*compose("build", "-q", "generator", "gateway"))
 
