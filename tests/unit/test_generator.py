@@ -1,7 +1,10 @@
+import json
 from datetime import timedelta
+from itertools import islice
 
+import replay
 from contracts import Label
-from replay import LabelHeap, TokenBucket, card_id, impossible_travel_rows, map_row
+from replay import SAMPLE_FILE, LabelHeap, TokenBucket, card_id, impossible_travel_rows, map_row, read_rows
 
 ROW = {
     "trans_date_trans_time": "2019-01-01 00:00:18",
@@ -65,3 +68,24 @@ def test_impossible_travel_rows_are_tagged_and_10_min_apart():
     assert ta.transaction_id.startswith("demo-") and tb.transaction_id.startswith("demo-")
     assert ta.card_id == tb.card_id and ta.channel == "card_present"
     assert ta.event_time < tb.event_time
+
+
+def test_skip_starts_after_n_rows(monkeypatch):
+    sent: list[str] = []
+
+    class Producer:
+        def produce(self, topic, key, value, on_delivery):
+            if topic == "transactions.v1":
+                sent.append(json.loads(value)["transaction_id"])
+
+        def poll(self, _timeout):
+            return 0
+
+        def flush(self, _timeout):
+            return 0
+
+    monkeypatch.setenv("CARD_HASH_KEY", "test-key")
+    monkeypatch.setattr(replay, "make_producer", lambda _bootstrap: Producer())
+    assert replay.main(["--rate", "0", "--skip", "10", "--limit", "5"]) == 0
+    expected = [row["trans_num"] for row in islice(read_rows(SAMPLE_FILE), 10, 15)]
+    assert sent == expected

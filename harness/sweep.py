@@ -28,6 +28,7 @@ LIMIT_SUFFIXES = ("_CPUS", "_MEM", "PARALLELISM", "SLOTS")
 SAMPLE_EVERY = 5.0
 DRAIN_TIMEOUT = 120.0
 FULL_DATA = ROOT / "data" / "raw" / "fraudTrain.csv"
+SAMPLE_DATA = ROOT / "data" / "sample" / "sparkov_sample.csv"
 UNITS = {"B": 1 / 2**20, "KiB": 1 / 2**10, "MiB": 1.0, "GiB": 2**10, "kB": 1e3 / 2**20, "MB": 1e6 / 2**20}
 
 
@@ -128,11 +129,11 @@ class Stack:
 
 
 def run_step(
-    stack: Stack, rate: int, seconds: int, data_file: str, label: str, writers: dict[str, Any]
+    stack: Stack, rate: int, seconds: int, data_file: str, label: str, writers: dict[str, Any], skip: int = 0
 ) -> dict[str, Any]:
     started = datetime.now(UTC)
     start = (stack.offsets("transactions.v1"), stack.offsets("decisions.v1"))
-    gen_args = ["--rate", str(rate), "--limit", str(rate * seconds)]
+    gen_args = ["--rate", str(rate), "--limit", str(rate * seconds), "--skip", str(skip)]
     if data_file:
         gen_args += ["--data-file", data_file]
     gen = subprocess.Popen(
@@ -215,23 +216,52 @@ def meta(args: argparse.Namespace, env: dict[str, str], data_file: str) -> dict[
     }
 
 
+def plan(rates: list[int], seconds: int, data_rows: int) -> list[dict[str, int]]:
+    """Rows each step sends and where it starts; `short_s` > 0 means the file runs out early."""
+    steps, skip = [], 0
+    for rate in rates:
+        wanted = rate * seconds
+        available = max(0, min(wanted, data_rows - skip))
+        steps.append({"rate": rate, "skip": skip, "rows": available, "short_s": (wanted - available) // rate})
+        skip += wanted
+    return steps
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--label", default="sweep", help="run name, e.g. e1-baseline or e4-bloom-on")
     p.add_argument("--rates", default="1000,2500,5000,10000,15000", help="events/s per step")
     p.add_argument("--step-seconds", type=int, default=120)
     p.add_argument("--out", default=str(ROOT / "results"))
+    p.add_argument("--data-file", default="", help="CSV under data/; default fraudTrain.csv or sample")
+    p.add_argument("--dry-run", action="store_true", help="print the step plan and exit; no Docker")
     args = p.parse_args(argv)
     rates = [int(r) for r in args.rates.split(",")]
     if any(r <= 0 for r in rates) or args.step_seconds <= 0:
         p.error("rates and --step-seconds must be > 0")
 
-    env = read_env(ROOT / ".env")
     data_file = "/data/raw/fraudTrain.csv" if FULL_DATA.exists() else ""
-    if not data_file:
+    if args.data_file:
+        # The generator container mounts ./data at /data, so only files under data/ are reachable.
+        host = Path(args.data_file).resolve()
+        if not host.is_file() or not host.is_relative_to(ROOT / "data"):
+            p.error(f"--data-file must be an existing file under {ROOT / 'data'}")
+        data_file = "/data/" + host.relative_to(ROOT / "data").as_posix()
+    elif not data_file:
         print(
             "data/raw/fraudTrain.csv not found: using the 1,000-row sample, steps end early", file=sys.stderr
         )
+    if args.dry_run:
+        host_file = ROOT / "data" / data_file.removeprefix("/data/") if data_file else SAMPLE_DATA
+        with host_file.open() as f:
+            data_rows = sum(1 for _ in f) - 1
+        print(f"data: {host_file.relative_to(ROOT)} ({data_rows:,} rows)")
+        for st in plan(rates, args.step_seconds, data_rows):
+            note = f"  ENDS {st['short_s']} s EARLY" if st["short_s"] else ""
+            print(f"step {st['rate']:>6}/s  skip {st['skip']:>9,}  rows {st['rows']:>9,}{note}")
+        return 0
+    # Read after validation and --dry-run, so neither needs .env (CI has none).
+    env = read_env(ROOT / ".env")
     stack = Stack(env)
     sh(*compose("build", "-q", "generator", "gateway"))
 
@@ -249,9 +279,13 @@ def main(argv: list[str] | None = None) -> int:
             ["label", "target_rate", "ts", "container", "cpu_pct", "mem_mib", "mem_pct"]
         )
         steps: csv.DictWriter[str] | None = None
+        # Each step continues where the last one stopped. Replaying rows the job has already
+        # seen hits per-card state that is ahead, which takes cheaper code paths.
+        skip = 0
         for rate in rates:
             print(f"step {rate}/s for {args.step_seconds} s", file=sys.stderr)
-            row = run_step(stack, rate, args.step_seconds, data_file, args.label, writers)
+            row = run_step(stack, rate, args.step_seconds, data_file, args.label, writers, skip)
+            skip += rate * args.step_seconds
             if steps is None:
                 steps = csv.DictWriter(steps_f, fieldnames=list(row))
                 steps.writeheader()
