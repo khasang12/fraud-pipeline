@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from sweep import last_json, limits, parse_stats, to_mib
+from sweep import last_json, limits, main, parse_stats, to_mib
 
 
 def test_limits_keep_resources_and_drop_secrets():
@@ -39,3 +39,10 @@ def test_last_json_skips_noise_and_takes_the_last_match():
     out = 'Container fraud-kafka-1 Running\n{"sent": 5}\nnot json\n{"done": true, "sent": 9}\n{"x": 1}\n'
     assert last_json(out, "done") == {"done": True, "sent": 9}
     assert last_json("nothing here", "done") == {}
+
+
+@pytest.mark.parametrize("path", ["/etc/hosts", "data/raw/does-not-exist.csv"])
+def test_data_file_must_exist_under_data(path):
+    # Rejected before any docker call: the generator only sees files under ./data.
+    with pytest.raises(SystemExit):
+        main(["--data-file", path])

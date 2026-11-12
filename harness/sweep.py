@@ -221,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--rates", default="1000,2500,5000,10000,15000", help="events/s per step")
     p.add_argument("--step-seconds", type=int, default=120)
     p.add_argument("--out", default=str(ROOT / "results"))
+    p.add_argument("--data-file", default="", help="CSV under data/; default fraudTrain.csv or sample")
     args = p.parse_args(argv)
     rates = [int(r) for r in args.rates.split(",")]
     if any(r <= 0 for r in rates) or args.step_seconds <= 0:
@@ -228,7 +229,13 @@ def main(argv: list[str] | None = None) -> int:
 
     env = read_env(ROOT / ".env")
     data_file = "/data/raw/fraudTrain.csv" if FULL_DATA.exists() else ""
-    if not data_file:
+    if args.data_file:
+        # The generator container mounts ./data at /data, so only files under data/ are reachable.
+        host = Path(args.data_file).resolve()
+        if not host.is_file() or not host.is_relative_to(ROOT / "data"):
+            p.error(f"--data-file must be an existing file under {ROOT / 'data'}")
+        data_file = "/data/" + host.relative_to(ROOT / "data").as_posix()
+    elif not data_file:
         print(
             "data/raw/fraudTrain.csv not found: using the 1,000-row sample, steps end early", file=sys.stderr
         )
