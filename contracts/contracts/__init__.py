@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, fields
+from dataclasses import dataclass, fields
 from datetime import UTC, datetime
 from typing import Any, ClassVar, Self
 
@@ -99,7 +99,10 @@ class _Message:
         return cls(**data)
 
     def to_json(self) -> str:
-        return json.dumps(asdict(self), separators=(",", ":"))  # type: ignore[call-overload]
+        # Shallow on purpose: asdict() deep-copies every field and was ~40% of generator CPU.
+        # Fields are JSON values (no nested dataclasses), so the output is identical.
+        data = {f.name: getattr(self, f.name) for f in fields(self)}  # type: ignore[arg-type]
+        return json.dumps(data, separators=(",", ":"))
 
     @classmethod
     def field_names(cls) -> set[str]:
