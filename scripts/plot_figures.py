@@ -4,6 +4,8 @@ Generates:
   - fig_e1_scaling.png: Throughput vs CPU / Memory from docker_stats & steps
   - fig_e2_latency.png: p50 / p95 / p99 decision & visibility latency across rates
   - fig_e3_confusion_matrix.png: Visual confusion matrix (Flagged vs Actual)
+  - fig_e3_ablation.png: precision / recall / F1 for rules only, model only, combined
+  - fig_e4_rules_bloom.png: alerts per rule, and Bloom filter FPR against filter size
 """
 
 from __future__ import annotations
@@ -174,6 +176,69 @@ def plot_e3_confusion_matrix(summary_json: Path, out_path: Path) -> None:
     log.info("Saved E3 confusion matrix to %s", out_path)
 
 
+def plot_e3_ablation(summary_json: Path, out_path: Path) -> None:
+    data = json.loads(summary_json.read_text())
+    modes = [
+        ("Rules only", "metrics_rules_only"),
+        ("Model only", "metrics_model_only"),
+        ("Combined", "metrics_flagged"),
+    ]
+    # Summaries written before the ablation was added lack these keys.
+    if not all(key in data for _, key in modes):
+        log.warning("Summary %s has no ablation metrics. Skipping ablation plot.", summary_json)
+        return
+
+    metrics = ["precision", "recall", "f1"]
+    width = 0.25
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    for i, (name, key) in enumerate(modes):
+        values = [data[key][m] for m in metrics]
+        xs = [j + (i - 1) * width for j in range(len(metrics))]
+        bars = ax.bar(xs, values, width, label=name)
+        ax.bar_label(bars, fmt="%.2f", fontsize=9)
+
+    ax.set_xticks(range(len(metrics)))
+    ax.set_xticklabels(["Precision", "Recall", "F1"])
+    ax.set_ylim(0, 1)
+    ax.set_ylabel("Score")
+    ax.set_title("E3: Rules vs Model vs Combined (flagged = review or decline)")
+    ax.legend()
+    plt.tight_layout()
+    plt.savefig(out_path, dpi=300)
+    plt.close()
+    log.info("Saved E3 ablation to %s", out_path)
+
+
+def plot_e4_rules_bloom(summary_json: Path, out_path: Path) -> None:
+    data = json.loads(summary_json.read_text())
+    runs = sorted(data["runs"].values(), key=lambda r: r["entries"])
+    # Alert counts barely move with filter size, so show the run with the full-size filter.
+    alerts = runs[-1]["alerts"]
+    rules = sorted(alerts)
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5))
+    bars = ax1.bar(rules, [alerts[r]["rate"] * 100 for r in rules], color="tab:blue")
+    ax1.bar_label(bars, labels=[f"precision {alerts[r]['precision']:.1%}" for r in rules], fontsize=9)
+    ax1.set_yscale("log")
+    ax1.set_ylabel("Rows alerted (%, log scale)")
+    ax1.set_title(f"Alerts per rule ({runs[-1]['rows']:,} rows)")
+
+    fpr_bars = ax2.bar([f"{r['entries']:,}" for r in runs], [r["probe_fpr"] * 100 for r in runs])
+    ax2.bar_label(fpr_bars, fmt="%.2f%%", fontsize=9)
+    ax2.axhline(1.0, color="tab:red", linestyle="--", label="1% design target")
+    ax2.set_ylim(0, 1.5)
+    ax2.set_xlabel("Bloom filter entries")
+    ax2.set_ylabel("False-positive rate (%)")
+    ax2.set_title("Bloom filter FPR (unlisted card probes)")
+    ax2.legend()
+
+    fig.suptitle("E4: Rules and Bloom filter")
+    plt.tight_layout()
+    plt.savefig(out_path, dpi=300)
+    plt.close()
+    log.info("Saved E4 figure to %s", out_path)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     parser = argparse.ArgumentParser(description="Generate experiment charts")
@@ -181,6 +246,7 @@ def main() -> None:
         "--run-dir", default="", help="Path to harness results directory (e.g. results/<run>)"
     )
     parser.add_argument("--e3-summary", default="", help="Path to e3_metrics.json")
+    parser.add_argument("--e4-summary", default="", help="Path to e4_summary.json (harness/e4_offline.py)")
     parser.add_argument("--out-dir", default="docs/figures", help="Output directory for generated plots")
     args = parser.parse_args()
 
@@ -215,6 +281,12 @@ def main() -> None:
     if e3_summary:
         e3_path = Path(e3_summary)
         plot_e3_confusion_matrix(e3_path, out_dir / "fig_e3_confusion_matrix.png")
+        if e3_path.is_file():
+            plot_e3_ablation(e3_path, out_dir / "fig_e3_ablation.png")
+
+    e4_summary = Path(args.e4_summary) if args.e4_summary else out_dir / "e4_summary.json"
+    if e4_summary.is_file():
+        plot_e4_rules_bloom(e4_summary, out_dir / "fig_e4_rules_bloom.png")
 
 
 if __name__ == "__main__":
