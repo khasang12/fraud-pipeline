@@ -16,6 +16,7 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -188,7 +189,8 @@ def run(args: argparse.Namespace) -> int:
             log.error("data file not found: %s", path)
             return 2
         log.info("replaying %s at %s events/s", path, args.rate or "max")
-        rows = read_rows(path)
+        # Skipped rows are not sent (labels included): they belong to an earlier sweep step.
+        rows = islice(read_rows(path), args.skip, None)
 
     last_event = ""
     started = last_log = time.monotonic()
@@ -247,6 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--limit", type=int, default=0, help="stop after N transactions, 0 = all")
     p.add_argument("--data-file", default=os.environ.get("DATA_FILE", ""))
+    p.add_argument("--skip", type=int, default=0, help="skip the first N data rows")
     p.add_argument("--scenario", choices=["impossible-travel"])
     args = p.parse_args(argv)
     handler = logging.StreamHandler()
