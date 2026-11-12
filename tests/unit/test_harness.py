@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from sweep import last_json, limits, main, parse_stats, to_mib
+from sweep import last_json, limits, main, parse_stats, plan, to_mib
 
 
 def test_limits_keep_resources_and_drop_secrets():
@@ -46,3 +46,28 @@ def test_data_file_must_exist_under_data(path):
     # Rejected before any docker call: the generator only sees files under ./data.
     with pytest.raises(SystemExit):
         main(["--data-file", path])
+
+
+def test_plan_continues_offsets_and_flags_short_steps():
+    steps = plan([1000, 10000], 60, data_rows=500_000)
+    assert steps[0] == {"rate": 1000, "skip": 0, "rows": 60_000, "short_s": 0}
+    assert steps[1] == {"rate": 10000, "skip": 60_000, "rows": 440_000, "short_s": 16}
+
+
+def test_dry_run_prints_plan_without_docker(capsys):
+    assert (
+        main(
+            [
+                "--dry-run",
+                "--rates",
+                "100,200",
+                "--step-seconds",
+                "2",
+                "--data-file",
+                "data/sample/sparkov_sample.csv",
+            ]
+        )
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert "1,000 rows" in out and "skip       200" in out
