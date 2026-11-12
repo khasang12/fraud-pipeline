@@ -1,0 +1,59 @@
+{
+ "data_file": "fraudTrain.csv",
+ "fraud_cards": 762,
+ "listed_cards": 381,
+ "runs": {
+  "0": {
+   "entries": 381,
+   "load_seconds": 0.0,
+   "rows": 1296675,
+   "alerts": {
+    "BLACKLIST": {
+     "count": 492752,
+     "rate": 0.380012,
+     "precision": 0.0077
+    },
+    "IMPOSSIBLE_TRAVEL": {
+     "count": 20150,
+     "rate": 0.01554,
+     "precision": 0.0113
+    },
+    "VELOCITY": {
+     "count": 595,
+     "rate": 0.000459,
+     "precision": 0.2134
+    }
+   },
+   "blacklist_fp_rows": 0,
+   "unlisted_cards": 602,
+   "unlisted_cards_hit": 0,
+   "probe_fpr": 0.0
+  },
+  "999000": {
+   "entries": 999381,
+   "load_seconds": 4.5,
+   "rows": 1296675,
+   "alerts": {
+    "BLACKLIST": {
+     "count": 494806,
+     "rate": 0.381596,
+     "precision": 0.0078
+    },
+    "IMPOSSIBLE_TRAVEL": {
+     "count": 20150,
+     "rate": 0.01554,
+     "precision": 0.0113
+    },
+    "VELOCITY": {
+     "count": 595,
+     "rate": 0.000459,
+     "precision": 0.2134
+    }
+   },
+   "blacklist_fp_rows": 2054,
+   "unlisted_cards": 602,
+   "unlisted_cards_hit": 3,
+   "probe_fpr": 0.009941
+  }
+ }
+}
