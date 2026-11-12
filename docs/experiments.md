@@ -18,7 +18,8 @@ small for accuracy metrics and far below the 10k events/s target.
 
 - Impossible travel uses Sparkov merchant coordinates (`merch_lat`, `merch_long`), which
   sit up to about 1 degree from the cardholder's home. Two card-present transactions
-  minutes apart can exceed 900 km/h without fraud. Measure the alert rate before tuning.
+  minutes apart can exceed 900 km/h without fraud. Measured on fraudTrain: 1.55% of rows
+  alert at 1.1% precision, so the rule only sends to review (spec D17).
 - The model is not in Flink state (spec D14). A TaskManager restart during an E3 run
   resets it, so restart the run instead.
 - `blacklist` needs a file of hashed `card_id`s (spec D15); without one E4 has no hits.

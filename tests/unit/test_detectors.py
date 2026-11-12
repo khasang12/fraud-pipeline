@@ -45,26 +45,24 @@ def test_haversine_distance_ny_to_la() -> None:
     assert 3900 < dist < 4000
 
 
-def test_velocity_detector_triggers_after_five() -> None:
+def test_velocity_detector_triggers_on_fifth_in_an_hour() -> None:
     t0 = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
     card = "test-card-vel"
     state = None
 
-    # First 5 transactions within 30 seconds -> no alert
-    for i in range(5):
-        txn = _make_txn(f"tx-vel-{i}", card, t0 + timedelta(seconds=i * 5))
+    for i in range(4):
+        txn = _make_txn(f"tx-vel-{i}", card, t0 + timedelta(minutes=i * 10))
         alert, state = velocity(txn, state)
         assert alert is None
 
-    # 6th transaction within 60s window -> alert!
-    txn6 = _make_txn("tx-vel-5", card, t0 + timedelta(seconds=35))
-    alert6, state = velocity(txn6, state)
-    assert alert6 is not None
-    assert alert6.rule == "VELOCITY"
-    assert alert6.details["count"] == 6
+    txn5 = _make_txn("tx-vel-4", card, t0 + timedelta(minutes=50))
+    alert5, state = velocity(txn5, state)
+    assert alert5 is not None
+    assert alert5.rule == "VELOCITY"
+    assert alert5.details["count"] == 5
 
-    # Subsequent transaction 70s later -> older transactions evicted -> no alert
-    txn_later = _make_txn("tx-vel-later", card, t0 + timedelta(seconds=120))
+    # Two hours later every earlier event has left the window.
+    txn_later = _make_txn("tx-vel-later", card, t0 + timedelta(hours=2, minutes=50))
     alert_later, state = velocity(txn_later, state)
     assert alert_later is None
 

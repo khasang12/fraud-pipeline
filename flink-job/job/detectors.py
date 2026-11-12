@@ -22,9 +22,10 @@ Detector = Callable[[Transaction, Any], tuple[Alert | None, Any]]
 # Maximum physical speed threshold for card-present transactions in km/h
 MAX_TRAVEL_SPEED_KMH = 900.0
 
-# Velocity rule: alert when more than 5 events occur within 60 seconds
-VELOCITY_WINDOW_SECONDS = 60.0
-VELOCITY_MAX_COUNT = 5
+# Velocity: more than 4 events in 1 h. The old 60 s window never fired on Sparkov; this gives
+# 21% precision (37x the fraud base rate) on fraudTrain. See spec D17.
+VELOCITY_WINDOW_SECONDS = 3600.0
+VELOCITY_MAX_COUNT = 4
 
 
 def make_alert(txn: Transaction, rule: str, details: dict[str, Any]) -> Alert:
@@ -53,11 +54,10 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def velocity(txn: Transaction, state: Any) -> tuple[Alert | None, Any]:
-    """Keep event times of the last 60 s; alert when more than 5."""
+    """Keep event times of the last hour; alert when more than VELOCITY_MAX_COUNT."""
     current_ts = parse_iso(txn.event_time).timestamp()
     past_timestamps: list[float] = state if isinstance(state, list) else []
 
-    # Retain only timestamps within the rolling 60s window
     window_timestamps = [t for t in past_timestamps if 0.0 <= current_ts - t <= VELOCITY_WINDOW_SECONDS]
     window_timestamps.append(current_ts)
 

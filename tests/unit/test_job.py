@@ -62,9 +62,9 @@ def test_decide_thresholds():
     assert d_alert_vel.decision == "review"
     assert "VELOCITY" in d_alert_vel.reasons
 
-    # Impossible travel -> hard decline even if model score is low
+    # Impossible travel -> review only (spec D17)
     d_alert_travel = decision.decide(TXN, [alert_travel], 0.05, model.MODEL_VERSION)
-    assert d_alert_travel.decision == "decline"
+    assert d_alert_travel.decision == "review"
     assert "IMPOSSIBLE_TRAVEL" in d_alert_travel.reasons
 
 
