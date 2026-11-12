@@ -11,7 +11,7 @@ For team members changing code. Start with the [README](../README.md), and see t
 | B | `flink-job/job/decision.py` | `decide()` thresholds: rule hits (`blacklist` -> `decline`; `velocity`, `impossible_travel` -> `review`) and score (`score >= 0.65` -> `decline`, `score >= 0.10` -> `review`; spec D19). | **Done** |
 | C | `flink-job/job/model.py` | `score(txn)` and `learn(label)` (online logistic regression, standard library only: running standard scaling, one-hot category, SGD with L2; see spec D16). Lazy initialization, delayed feedback FIFO buffer (50k entries) matching 7-day delayed `labels.v1`. | **Done** |
 | C | `harness/eval_accuracy.py` | E3 accuracy scoring script: queries ClickHouse, calculates TP/FP/TN/FN, Precision, Recall, F1, PR-AUC, ROC-AUC. Run with `make eval-e3`. | **Done** |
-| C | `scripts/plot_figures.py` | Experiment plotting script generating `fig_e1_scaling.png`, `fig_e2_latency.png`, and `fig_e3_confusion_matrix.png` in `docs/figures/`. | **Done** |
+| C | `scripts/plot_figures.py` | Experiment plotting script generating `fig_e1_scaling.png`, `fig_e2_latency.png`, `fig_e3_confusion_matrix.png`, `fig_e3_ablation.png`, and `fig_e4_rules_bloom.png` in `docs/figures/`. | **Done** |
 
 The blacklist is read at operator start from `BLACKLIST_FILE` (default
 `/data/blacklist.txt`, one hashed `card_id` per line). Without the file the filter is empty
