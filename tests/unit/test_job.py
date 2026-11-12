@@ -48,17 +48,17 @@ def test_decide_thresholds():
     )
 
     # Moderate score -> review
-    d_score_mid = decision.decide(TXN, [], 0.65, model.MODEL_VERSION)
+    d_score_mid = decision.decide(TXN, [], 0.30, model.MODEL_VERSION)
     assert d_score_mid.decision == "review"
     assert "ELEVATED_MODEL_SCORE" in d_score_mid.reasons
 
     # High score -> decline
-    d_score_high = decision.decide(TXN, [], 0.90, model.MODEL_VERSION)
+    d_score_high = decision.decide(TXN, [], 0.70, model.MODEL_VERSION)
     assert d_score_high.decision == "decline"
     assert "HIGH_MODEL_SCORE" in d_score_high.reasons
 
     # Velocity alert -> review
-    d_alert_vel = decision.decide(TXN, [alert_vel], 0.1, model.MODEL_VERSION)
+    d_alert_vel = decision.decide(TXN, [alert_vel], 0.05, model.MODEL_VERSION)
     assert d_alert_vel.decision == "review"
     assert "VELOCITY" in d_alert_vel.reasons
 

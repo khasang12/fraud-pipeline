@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from contracts import Alert, Decision, Transaction, now_iso
 
-DECLINE_SCORE_THRESHOLD = 0.85
-REVIEW_SCORE_THRESHOLD = 0.50
+# Tuned offline with harness/tune_thresholds.py on fraudTrain (spec D19). 0.65 is the
+# highest-precision point; precision falls above it, so a higher decline cut buys nothing.
+DECLINE_SCORE_THRESHOLD = 0.65
+REVIEW_SCORE_THRESHOLD = 0.10
 HARD_DECLINE_RULES = frozenset({"BLACKLIST"})
 # Impossible travel only reviews: Sparkov has no real travel, so on fraudTrain it fires on
 # 1.55% of rows at 1.1% precision (spec D17).

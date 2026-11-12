@@ -32,12 +32,12 @@ select = ["E", "F", "I", "B", "UP", "S"]
 ignore = ["S101", "S311"]
 
 [tool.mypy]
-files = ["contracts/contracts", "generator/replay.py", "generator/make_blacklist.py", "gateway/gateway.py", "harness/sweep.py", "harness/eval_accuracy.py", "flink-job/job/detectors.py", "flink-job/job/decision.py", "flink-job/job/model.py"]
+files = ["contracts/contracts", "generator/replay.py", "generator/make_blacklist.py", "gateway/gateway.py", "harness/sweep.py", "harness/eval_accuracy.py", "harness/tune_thresholds.py", "flink-job/job/detectors.py", "flink-job/job/decision.py", "flink-job/job/model.py"]
 mypy_path = "contracts:flink-job"
 strict = true
 
 [tool.ruff.lint.isort]
-known-first-party = ["contracts", "eval_accuracy", "gateway", "job", "replay", "sweep"]
+known-first-party = ["contracts", "eval_accuracy", "gateway", "job", "replay", "sweep", "tune_thresholds"]
 
 [tool.ruff.lint.per-file-ignores]
 # Integration tests shell out to `docker compose` with fixed argv.
