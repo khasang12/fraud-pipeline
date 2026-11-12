@@ -147,7 +147,7 @@ Behaviour:
 
 - Streams the CSV row by row. It does not load the file into memory. It checks that event
   time never decreases. If a row's time goes backwards, the generator logs it and still
-  sends the row. Out-of-order data is legal, and the watermark handles it.
+  sends the row. Out-of-order data is legal; each detector decides how to treat it (D18).
 - Token-bucket rate limiter at `REPLAY_RATE` events/s (burst = 1% of the rate). Rate 0
   means as fast as possible.
 - Label delay: each transaction pushes `(event_time + LABEL_DELAY, label)` onto a min-heap.
@@ -182,7 +182,7 @@ KafkaSource(labels.v1) ------parse--> Label ----------+
                                                       |-- side output --> KafkaSink(alerts.v1)
 ```
 
-- Watermarks: bounded out-of-orderness 5 s on `event_time`, idleness 30 s.
+- Watermarks: bounded out-of-orderness 5 s on `event_time`, idleness 30 s. Not built; see D18.
 - `FraudFunction.process_element1` (transaction): it reads the per-card state, calls
   each detector and `model.score`, then `decision.decide(...)`. It emits one `Decision`,
   plus one `Alert` per rule hit.
@@ -259,6 +259,7 @@ D1–D7 were approved on 2026-11-02. The ones below came up during implementatio
 | D15 | Bloom filter of 1M blacklisted cards | Loaded at operator start from `BLACKLIST_FILE` (one hashed `card_id` per line, default `/data/blacklist.txt`); missing file = empty filter | No blacklist source exists in the dataset. Entries must be the HMAC `card_id` (D1), not raw card numbers. |
 | D16 | River model | Online logistic regression in `model.py`, standard library only (running standard scaling, one-hot strings, SGD log loss with L2, intercept starting at -4) | `river.linear_model` imports `scipy.spatial._distance_pybind`. That pybind11 module deadlocks on load in PyFlink thread mode (D8), which hung every Python operator. Found with py-spy on 2026-11-12. |
 | D17 | Velocity: more than 5 in 60 s; impossible travel hard-declines | Velocity: more than 4 in 1 h. Impossible travel sends to review, not decline | Offline replay of fraudTrain (1.30M rows, 0.58% fraud) through the detectors on 2026-11-12. Velocity at 60 s gave 0 alerts; at 1 h and >4 it gives 595 alerts at 21.3% precision (1.7% recall). Impossible travel gave 20,150 alerts (1.55% of rows) at 1.1% precision: consecutive card-present merchants for one card are at most 273 km apart, so Sparkov has no real travel and every alert is merchant jitter. |
+| D18 | Watermarks: 5 s bounded out-of-orderness, 30 s idleness | No timestamp assigner or watermarks | Nothing in the job uses event-time watermarks (no windows, no timers), and in a process function they never reorder or drop records, so removing them changes no decision. Detectors read `event_time` from each record. The assigner added two Python operators per record. Removing it raised capacity from 2,222 to 3,514 decisions/s (200k rows of fraudTrain.csv with labels, parallelism 1, 2026-11-12). |
 
 ## 10. Security notes
 
