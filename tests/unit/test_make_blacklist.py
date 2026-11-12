@@ -1,6 +1,5 @@
-from make_blacklist import build, fraud_cards
-
 from job.detectors import BloomFilter
+from make_blacklist import build, fraud_cards
 from replay import SAMPLE_FILE, card_id
 
 
