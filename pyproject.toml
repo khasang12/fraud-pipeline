@@ -32,7 +32,7 @@ select = ["E", "F", "I", "B", "UP", "S"]
 ignore = ["S101", "S311"]
 
 [tool.mypy]
-files = ["contracts/contracts", "generator/replay.py", "gateway/gateway.py", "harness/sweep.py", "harness/eval_accuracy.py", "flink-job/job/detectors.py", "flink-job/job/decision.py", "flink-job/job/model.py"]
+files = ["contracts/contracts", "generator/replay.py", "generator/make_blacklist.py", "gateway/gateway.py", "harness/sweep.py", "harness/eval_accuracy.py", "flink-job/job/detectors.py", "flink-job/job/decision.py", "flink-job/job/model.py"]
 mypy_path = "contracts:flink-job"
 strict = true
 
