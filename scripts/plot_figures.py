@@ -212,8 +212,8 @@ def plot_e3_ablation(summary_json: Path, out_path: Path) -> None:
 def plot_e4_rules_bloom(summary_json: Path, out_path: Path) -> None:
     data = json.loads(summary_json.read_text())
     runs = sorted(data["runs"].values(), key=lambda r: r["entries"])
-    # Alert counts barely move with filter size, so show the run with the full-size filter.
-    alerts = runs[-1]["alerts"]
+    # Decoys are not real list entries; their false positives would inflate BLACKLIST.
+    alerts = runs[0]["alerts"]
     rules = sorted(alerts)
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5))
@@ -221,7 +221,7 @@ def plot_e4_rules_bloom(summary_json: Path, out_path: Path) -> None:
     ax1.bar_label(bars, labels=[f"precision {alerts[r]['precision']:.1%}" for r in rules], fontsize=9)
     ax1.set_yscale("log")
     ax1.set_ylabel("Rows alerted (%, log scale)")
-    ax1.set_title(f"Alerts per rule ({runs[-1]['rows']:,} rows)")
+    ax1.set_title(f"Alerts per rule ({runs[0]['rows']:,} rows)")
 
     fpr_bars = ax2.bar([f"{r['entries']:,}" for r in runs], [r["probe_fpr"] * 100 for r in runs])
     ax2.bar_label(fpr_bars, fmt="%.2f%%", fontsize=9)

@@ -61,7 +61,7 @@ gateway: check-env ## probe decisions with fail-open: make gateway DURATION=60
 sweep: check-env ## load sweep into results/: make sweep LABEL=e1 RATES=1000,5000 STEP=120 [DATA=data/raw/x.csv] [DRY=1]
 	poetry run python harness/sweep.py --label $(LABEL) --rates $(RATES) --step-seconds $(STEP) $(if $(DATA),--data-file $(DATA)) $(if $(DRY),--dry-run)
 
-blacklist: check-env ## E4 blacklist file: make blacklist [DATA=data/raw/fraudTrain.csv] [FRACTION=0.5] [DECOYS=0]
+blacklist: check-env ## E4 blacklist file: make blacklist [DATA=data/raw/fraudTrain.csv] [FRACTION=0.01] [DECOYS=0]
 	set -a && . ./.env && set +a && PYTHONPATH=contracts poetry run python generator/make_blacklist.py $(if $(DATA),--data-file $(DATA)) $(if $(FRACTION),--fraction $(FRACTION)) $(if $(DECOYS),--decoys $(DECOYS))
 
 e4: ## E4 offline: alerts per rule and Bloom FPR: make e4 DATA=data/raw/fraudTrain.csv
