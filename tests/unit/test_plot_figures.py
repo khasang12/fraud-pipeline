@@ -45,3 +45,28 @@ def test_e4_figure_from_committed_summary(tmp_path: Path) -> None:
     out = tmp_path / "e4.png"
     plot_figures.plot_e4_rules_bloom(ROOT / "docs" / "figures" / "e4_summary.json", out)
     assert out.stat().st_size > 0
+
+
+def test_processed_rate_matches_reported_e1_bound() -> None:
+    # 3 TaskManagers, 10k step: experiments.md reports at least 7,238 decisions/s.
+    step = {"sent": "450000", "input_rate": "7772", "backlog_end": "30903"}
+    assert round(plot_figures.processed_rate(step)) == 7238
+
+
+def test_e1_figure_from_run_dirs(tmp_path: Path) -> None:
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "meta.json").write_text(json.dumps({"limits": {"FLINK_PARALLELISM": "2"}}))
+    (run / "steps.csv").write_text(
+        "target_rate,sent,input_rate,backlog_end,decision_p95_ms\n2500,112500,2138,0,538.9\n"
+        "5000,225000,4820,0,1301.4\n"
+    )
+    out = tmp_path / "e1.png"
+    plot_figures.plot_e1_scaling([run], out)
+    assert out.stat().st_size > 0
+
+
+def test_e2_figure_from_committed_summary(tmp_path: Path) -> None:
+    out = tmp_path / "e2.png"
+    plot_figures.plot_e2_latency(ROOT / "docs" / "figures" / "e2_summary.json", out)
+    assert out.stat().st_size > 0

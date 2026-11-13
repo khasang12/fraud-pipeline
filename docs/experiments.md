@@ -141,6 +141,9 @@ Findings:
 Raw data (git-ignored): `results/20261113T031408Z-e1-scale-tm1/`, `...032216Z-e1-scale-tm2/`
 and `...032828Z-e1-scale-tm3/`. Each `meta.json` records the overrides above.
 
+Figure: `docs/figures/fig_e1_scaling.png` (processed rate and decision p95 per step, one line
+per TaskManager count, drawn from these three runs).
+
 ## E2 latency (2026-11-13)
 
 Setup: `make e2` at `b384f85` (`main` at `cd49280` plus the E2 tooling), `FLINK_PARALLELISM=1`
@@ -148,7 +151,8 @@ with one TaskManager (3 CPUs), default limits from `.env`, blacklist off. Nothin
 the Docker VM. Three sweeps, each on a fresh stack (`make reset up`), of
 `RATES=250,500,1000,1500,2000,2500,3000 STEP=120` over `fraudTrain.csv`, each step
 continuing from the previous step's rows. The gateway sends 6,000 probes per step (50/s)
-and fails open after 200 ms. Output: `docs/figures/e2_summary.json`.
+and fails open after 200 ms. Output: `docs/figures/e2_summary.json` and
+`fig_e2_latency.png`.
 
 Median of 3 repeats; decision p99 range in brackets. Burst seconds are the seconds in a
 step whose decision p99 exceeded 1 s, one count per repeat:
@@ -280,7 +284,7 @@ make e2
 # E4 alerts per rule and Bloom FPR, offline (no stack needed)
 make e4 DATA=data/raw/fraudTrain.csv
 
-# All figures (newest results/<run> plus docs/figures/e3_summary.json)
+# All figures: E1 from results/*-e1-scale-tm* (git-ignored), E2-E4 from docs/figures/*_summary.json
 poetry run python scripts/plot_figures.py --out-dir docs/figures
 ```
 

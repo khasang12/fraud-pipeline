@@ -1,8 +1,8 @@
 """Generate publication-ready figures for Experiments E1-E4 (owner: Member C).
 
 Generates:
-  - fig_e1_scaling.png: Throughput vs CPU / Memory from docker_stats & steps
-  - fig_e2_latency.png: p50 / p95 / p99 decision & visibility latency across rates
+  - fig_e1_scaling.png: processed rate and decision p95 per TaskManager count (results/*-e1-scale-tm*)
+  - fig_e2_latency.png: decision p50 / p95 / p99 and gateway fail-open from e2_summary.json
   - fig_e3_confusion_matrix.png: Visual confusion matrix (Flagged vs Actual)
   - fig_e3_ablation.png: precision / recall / F1 for rules only, model only, combined
   - fig_e4_rules_bloom.png: alerts per rule, and Bloom filter FPR against filter size
@@ -14,7 +14,6 @@ import argparse
 import csv
 import json
 import logging
-from collections import defaultdict
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -38,98 +37,85 @@ plt.rcParams.update(
 )
 
 
-def plot_e1_scaling(stats_csv: Path, out_path: Path) -> None:
-    if not stats_csv.is_file():
-        log.warning("File %s does not exist. Skipping E1 scaling plot.", stats_csv)
+def processed_rate(step: dict[str, str]) -> float:
+    """Decisions/s the job kept pace with in one sweep step.
+
+    The generator overruns the nominal step length, so the replay time is sent / input_rate.
+    Rows still in the backlog when the replay stopped were not processed.
+    """
+    sent, rate = int(step["sent"]), float(step["input_rate"])
+    return rate * (1 - int(step["backlog_end"]) / sent) if sent else 0.0
+
+
+def plot_e1_scaling(run_dirs: list[Path], out_path: Path) -> None:
+    """Processed rate and decision p95 against target rate, one line per TaskManager count."""
+    runs = []
+    for run in run_dirs:
+        meta = json.loads((run / "meta.json").read_text())
+        with (run / "steps.csv").open(newline="") as f:
+            steps = list(csv.DictReader(f))
+        runs.append((int(meta["limits"]["FLINK_PARALLELISM"]), steps))
+    if not runs:
+        log.warning("No E1 scaling runs given. Skipping E1 plot.")
         return
 
-    # container -> rate -> list of cpu_pct
-    cpu_by_container: dict[str, dict[int, list[float]]] = defaultdict(lambda: defaultdict(list))
-    mem_by_container: dict[str, dict[int, list[float]]] = defaultdict(lambda: defaultdict(list))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5))
+    top = 0
+    for tms, steps in sorted(runs):
+        rates = [int(s["target_rate"]) for s in steps]
+        top = max(top, *rates)
+        label = f"{tms} TaskManager" + ("s" if tms > 1 else "")
+        ax1.plot(rates, [processed_rate(s) for s in steps], marker="o", linewidth=2, label=label)
+        ax2.plot(rates, [float(s["decision_p95_ms"]) for s in steps], marker="o", linewidth=2, label=label)
 
-    with stats_csv.open(newline="") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            container = row["container"]
-            # Normalize container name: e.g. fraud-taskmanager-1 -> taskmanager
-            short_name = container.replace("fraud-", "").rsplit("-", 1)[0]
-            rate = int(row.get("target_rate") or row.get("rate") or 0)
-            cpu = float(row.get("cpu_pct") or 0.0)
-            mem = float(row.get("mem_mib") or 0.0)
-
-            cpu_by_container[short_name][rate].append(cpu)
-            mem_by_container[short_name][rate].append(mem)
-
-    if not cpu_by_container:
-        return
-
-    key_services = [s for s in ("taskmanager", "clickhouse", "kafka") if s in cpu_by_container]
-    if not key_services:
-        key_services = list(cpu_by_container.keys())[:3]
-
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
-
-    for svc in key_services:
-        rates = sorted(cpu_by_container[svc].keys())
-        avg_cpu = [sum(cpu_by_container[svc][r]) / len(cpu_by_container[svc][r]) for r in rates]
-        avg_mem = [sum(mem_by_container[svc][r]) / len(mem_by_container[svc][r]) for r in rates]
-
-        ax1.plot(rates, avg_cpu, marker="o", label=svc, linewidth=2)
-        ax2.plot(rates, avg_mem, marker="s", label=svc, linewidth=2)
-
-    ax1.set_xlabel("Replay Rate (events/s)")
-    ax1.set_ylabel("Average CPU Usage (%)")
-    ax1.set_title("E1: CPU Utilization vs. Ingestion Load")
+    ax1.plot([0, top], [0, top], color="grey", linestyle=":", label="keeps up (processed = target)")
+    ax1.set_xlabel("Target rate (events/s)")
+    ax1.set_ylabel("Processed (decisions/s)")
+    ax1.set_title("Throughput")
     ax1.legend()
 
-    ax2.set_xlabel("Replay Rate (events/s)")
-    ax2.set_ylabel("Memory Usage (MiB)")
-    ax2.set_title("E1: Memory Footprint vs. Ingestion Load")
+    ax2.axhline(200, color="tab:red", linestyle="--", label="200 ms target")
+    ax2.set_yscale("log")
+    ax2.set_xlabel("Target rate (events/s)")
+    ax2.set_ylabel("Decision p95 (ms, log scale)")
+    ax2.set_title("Decision latency")
     ax2.legend()
 
+    fig.suptitle("E1: Scaling with TaskManagers (one run each)")
     plt.tight_layout()
     plt.savefig(out_path, dpi=300)
     plt.close()
     log.info("Saved E1 scaling figure to %s", out_path)
 
 
-def plot_e2_latency(steps_csv: Path, out_path: Path) -> None:
-    if not steps_csv.is_file():
-        log.warning("File %s does not exist. Skipping E2 latency plot.", steps_csv)
-        return
+def plot_e2_latency(summary_json: Path, out_path: Path) -> None:
+    """Median decision latency over the E2 repeats, with the p99 range, and gateway fail-open."""
+    data = json.loads(summary_json.read_text())
+    steps = data["steps"]
+    sla = data.get("sla_ms", 200)
+    rates = [s["target_rate"] for s in steps]
 
-    rates: list[int] = []
-    dec_p50: list[float] = []
-    dec_p95: list[float] = []
-    dec_p99: list[float] = []
-    gw_p50: list[float] = []
-    gw_p99: list[float] = []
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5), gridspec_kw={"width_ratios": [3, 2]})
+    for key, name in (("decision_p50_ms", "p50"), ("decision_p95_ms", "p95"), ("decision_p99_ms", "p99")):
+        ax1.plot(rates, [s[key]["median"] for s in steps], marker="o", linewidth=2, label=name)
+    p99 = [s["decision_p99_ms"] for s in steps]
+    ax1.fill_between(rates, [v["min"] for v in p99], [v["max"] for v in p99], alpha=0.15, label="p99 range")
+    ax1.axhline(sla, color="tab:red", linestyle="--", label=f"{sla} ms target")
+    ax1.set_yscale("log")
+    ax1.set_xlabel("Input rate (events/s)")
+    ax1.set_ylabel("Decision latency (ms, log scale)")
+    ax1.set_title(f"Decision latency, median of {len(data['runs'])} repeats")
+    ax1.legend(loc="upper left")
 
-    with steps_csv.open(newline="") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            rates.append(int(row.get("target_rate") or row.get("rate") or 0))
-            dec_p50.append(float(row.get("decision_p50_ms") or row.get("dec_p50") or 0.0))
-            dec_p95.append(float(row.get("decision_p95_ms") or row.get("dec_p95") or 0.0))
-            dec_p99.append(float(row.get("decision_p99_ms") or row.get("dec_p99") or 0.0))
-            gw_p50.append(float(row.get("gateway_p50_ms") or row.get("gw_p50") or 0.0))
-            gw_p99.append(float(row.get("gateway_p99_ms") or row.get("gw_p99") or 0.0))
+    share = [100 * s["gateway_fail_open"]["median"] / s["gateway_sent"]["median"] for s in steps]
+    bars = ax2.bar([f"{r:,}" for r in rates], share, color="tab:purple")
+    ax2.bar_label(bars, fmt="%.1f%%", fontsize=9)
+    ax2.set_ylim(0, 100)
+    ax2.set_xlabel("Input rate (events/s)")
+    ax2.set_ylabel(f"Gateway probes failed open (%, > {sla} ms)")
+    ax2.set_title("Gateway fail-open")
 
-    if not rates:
-        return
-
-    plt.figure(figsize=(8, 5))
-    plt.plot(rates, dec_p50, marker="o", label="Decision p50 (internal)", color="#1f77b4", linewidth=2)
-    plt.plot(rates, dec_p95, marker="s", label="Decision p95 (internal)", color="#ff7f0e", linewidth=2)
-    plt.plot(rates, dec_p99, marker="^", label="Decision p99 (internal)", color="#d62728", linewidth=2)
-    if any(gw_p99):
-        plt.plot(rates, gw_p99, marker="x", label="Gateway p99 (round-trip)", color="#9467bd", linestyle=":")
-
-    plt.axhline(y=200, color="red", linestyle="--", alpha=0.7, label="200 ms SLA Target")
-    plt.xlabel("Replay Rate (events/s)")
-    plt.ylabel("Latency (ms)")
-    plt.title("E2: Pipeline Decision Latency vs. Ingestion Load")
-    plt.legend(loc="upper left")
+    fig.suptitle("E2: Latency against the 200 ms target (1 TaskManager)")
     plt.tight_layout()
     plt.savefig(out_path, dpi=300)
     plt.close()
@@ -243,8 +229,9 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     parser = argparse.ArgumentParser(description="Generate experiment charts")
     parser.add_argument(
-        "--run-dir", default="", help="Path to harness results directory (e.g. results/<run>)"
+        "--e1-runs", nargs="*", default=[], help="E1 sweep run dirs (default: results/*-e1-scale-tm*)"
     )
+    parser.add_argument("--e2-summary", default="", help="Path to e2_summary.json (harness/e2_summary.py)")
     parser.add_argument("--e3-summary", default="", help="Path to e3_metrics.json")
     parser.add_argument("--e4-summary", default="", help="Path to e4_summary.json (harness/e4_offline.py)")
     parser.add_argument("--out-dir", default="docs/figures", help="Output directory for generated plots")
@@ -253,23 +240,13 @@ def main() -> None:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    run_dir = args.run_dir
-    if not run_dir:
-        # Auto-discover newest run in results/
-        results_root = Path("results")
-        if results_root.is_dir():
-            runs = sorted(results_root.glob("20*"))
-            if runs:
-                run_dir = str(runs[-1])
-                log.info("Auto-discovered newest results run: %s", run_dir)
+    e1_runs = [Path(r) for r in args.e1_runs] or sorted(Path("results").glob("*-e1-scale-tm*"))
+    if e1_runs:
+        plot_e1_scaling(e1_runs, out_dir / "fig_e1_scaling.png")
 
-    if run_dir:
-        run_path = Path(run_dir)
-        steps_csv = run_path / "steps.csv"
-        plot_e2_latency(steps_csv, out_dir / "fig_e2_latency.png")
-
-        stats_csv = run_path / "docker_stats.csv"
-        plot_e1_scaling(stats_csv, out_dir / "fig_e1_scaling.png")
+    e2_summary = Path(args.e2_summary) if args.e2_summary else out_dir / "e2_summary.json"
+    if e2_summary.is_file():
+        plot_e2_latency(e2_summary, out_dir / "fig_e2_latency.png")
 
     e3_summary = args.e3_summary
     if not e3_summary:
