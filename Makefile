@@ -8,7 +8,7 @@ LABEL ?= sweep
 RATES ?= 1000,2500,5000,10000,15000
 STEP ?= 120
 
-.PHONY: help venv env check-env up down reset logs ps topics lag replay gateway sweep blacklist e4 demo smoke test lint sample
+.PHONY: help venv env check-env up down reset logs ps topics lag replay gateway sweep blacklist e2 e4 demo smoke test lint sample
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -63,6 +63,9 @@ sweep: check-env ## load sweep into results/: make sweep LABEL=e1 RATES=1000,500
 
 blacklist: check-env ## E4 blacklist file: make blacklist [DATA=data/raw/fraudTrain.csv] [FRACTION=0.5] [DECOYS=0]
 	set -a && . ./.env && set +a && PYTHONPATH=contracts poetry run python generator/make_blacklist.py $(if $(DATA),--data-file $(DATA)) $(if $(FRACTION),--fraction $(FRACTION)) $(if $(DECOYS),--decoys $(DECOYS))
+
+e2: check-env ## E2 latency: 3 sweeps on fresh stacks + summary (resets the stack!): make e2 [RATES=...] [STEP=120]
+	RATES=$(if $(filter command line,$(origin RATES)),$(RATES),250,500,1000,1500,2000,2500,3000) STEP=$(STEP) harness/e2_repeats.sh
 
 e4: ## E4 offline: alerts per rule and Bloom FPR: make e4 DATA=data/raw/fraudTrain.csv
 	PYTHONPATH=contracts:generator:flink-job poetry run python harness/e4_offline.py --data-file $(DATA)
