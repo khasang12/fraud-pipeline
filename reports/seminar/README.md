@@ -7,8 +7,8 @@ blue titles, three-part footer, school logo top right).
 | Part | Owner | File | Content | Time |
 |---|---|---|---|---|
 | A | Kha Sang | `parts/a-why-streaming.tex` | Why streaming; Lambda vs. Kappa | 8 min |
-| B | Nguyen Van Tam | `parts/b-time-windows-state.tex` | Time, watermarks, late data; windows, keyed state, checkpoints, delivery guarantees; engines | 14 min |
-| C | Le Duc Phuong | `parts/c-probabilistic.tex` | Bloom filter, Count-Min Sketch, HyperLogLog; Q&A | 8 min |
+| B | Nguyễn Văn Tâm | `parts/b-time-windows-state.tex` | Time, watermarks, late data; windows, keyed state, checkpoints, delivery guarantees; engines | 14 min |
+| C | Lê Đức Phương | `parts/c-probabilistic.tex` | Bloom filter, Count-Min Sketch, HyperLogLog; Q&A | 8 min |
 
 Edit only your own part file, so the three parts merge without conflicts. Shared look and
 macros live in `preamble.tex`; title, agenda and closing slide in `main.tex`.
