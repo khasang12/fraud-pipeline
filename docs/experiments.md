@@ -27,6 +27,64 @@ small for accuracy metrics and far below the 10k events/s target.
   transaction, legitimate ones included, and `BLACKLIST` hard-declines: with half the fraud
   cards listed, 38% of fraudTrain rows are declined.
 
+## E1 baseline (2026-11-13)
+
+Setup: `main` at `cc7468a`, `FLINK_PARALLELISM=1` (one TaskManager, 3 CPUs), default
+limits from `.env`, blacklist off. Docker Desktop VM on an Apple Silicon Mac with nothing
+else running in the VM (another Compose project was stopped for these runs).
+
+### Full Sparkov run
+
+All of `fraudTrain.csv` replayed once on a fresh stack (`make reset`) at a 2,500/s target:
+
+| Check | Result |
+|---|---|
+| Transactions, decisions, labels | 1,296,675 each; no duplicate decisions |
+| Dead letters | 0 |
+| Fraud labels | 7,506 (matches the dataset) |
+| Replay time | 564 s (generator averaged 2,334/s) |
+| Decisions | 1,267,281 approve, 28,898 review, 496 decline |
+| Alerts | 20,150 `IMPOSSIBLE_TRAVEL`, 595 `VELOCITY` |
+
+Decision latency was p50 30–47 ms and p95 260–400 ms in most minutes. For about 5 minutes
+in the middle, p95 rose to 31 s, and the generator's send rate dropped at the same time, which
+points to CPU contention in the VM (the other Compose project was still running for this run).
+Whole-run p95 was 19 s because of that window, so this run is evidence for correctness, not
+for latency.
+E3 below scores the decisions and labels from this same run.
+
+### Load sweep, 3 repeats
+
+`make sweep RATES=1000,2500,5000,10000 STEP=60` on `fraudTrain.csv`, each repeat on a fresh
+stack. Each step continues from the previous step's rows, so no event is replayed. Median
+of 3 repeats, with the range in brackets; gateway probes are 3,000 per step at 50/s:
+
+| Target/s | Generator achieved/s | Kept up | Decision p50 | Decision p95 | Gateway fail-open |
+|---|---|---|---|---|---|
+| 1,000 | 969 (925–973) | 3 of 3 | 11 ms (10–11) | 182 ms (145–1,049) | 151 (98–554) |
+| 2,500 | 2,442 (2,261–2,443) | 2 of 3 | 35 ms (20–1,382) | 530 ms (308–5,915) | 674 (354–2,347) |
+| 5,000 | 4,690 (4,368–4,753) | 0 of 3 | 17.7 s | 33.3 s | 2,799 |
+| 10,000 | 9,391 (9,316–9,397) | 0 of 3 | 60.5 s | 113.5 s | 2,908 |
+
+Findings:
+
+- **Sustained capacity is about 3,000–3,300 decisions/s** at parallelism 1: rows sent minus
+  the backlog left when the replay stopped, divided by the replay time, gives 2,897–3,051/s at
+  5k and 3,203–3,352/s at 10k across the six runs. Labels flow alongside, so the `fraud`
+  operator handles about twice that many messages.
+- **2.5k/s is the edge**: it kept up in 2 of 3 repeats. 1k/s keeps up with p50 near 10 ms,
+  but p95 varies from 145 ms to 1 s between repeats.
+- **The generator is not the limit**: it reaches 9.3–9.4k/s while the job falls behind.
+- **The bottleneck is PyFlink thread mode**: the job logic costs about 100 µs per
+  transaction and label in plain Python, about 5 times less than the job achieves. Removing
+  the unused watermark operators gave +58% (spec D18). Extra slots in the same TaskManager
+  share one Python interpreter and its GIL, so reaching 10k/s needs more TaskManagers, which
+  is the next E1 step.
+
+Raw data (git-ignored): `results/20261113T023505Z-e1-baseline-r1/`, `...024344Z-e1-baseline-r2/`
+and `...025239Z-e1-baseline-r3/`, each with `steps.csv`, `backlog.csv`, `docker_stats.csv`
+and `meta.json`.
+
 ## E3 results
 
 Fresh stack (`make reset`, `make up`) at commit `cc7468a`, then all of fraudTrain
