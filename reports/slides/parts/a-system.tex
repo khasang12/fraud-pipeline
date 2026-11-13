@@ -1,0 +1,72 @@
+% Part A (Kha Sang): problem, architecture, infrastructure, demo, E1. Budget 7 min.
+
+\partslide{Part A: The system}{Kha Sang}{7 min}
+
+\begin{frame}{Problem and goals}
+  \begin{itemize}
+    \item \todo{Card fraud must be decided before the payment is approved: approve,
+      review or decline per transaction (README.md).}
+    \item \todo{Targets: p95 decision latency under 200 ms, 10k events/s (README.md
+      decision path; docs/experiments.md E1 mentions the 10k target).}
+    \item \todo{Constraint: everything runs on one laptop, Docker Desktop with 8 GB (spec
+      section 1, D13).}
+  \end{itemize}
+  \note{1:00. Includes the title and overview frames: introduce the team, then the problem
+    and the three targets.}
+\end{frame}
+
+\begin{frame}{Architecture}
+  \centering
+  \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{architecture.pdf}
+  \par\smallskip
+  \todo{Point out Kafka as the shared log; decision path (under 200 ms) vs.\ analytics
+    path (about 1 s) (README.md).}
+  \note{1:00. Walk left to right: generator and gateway, Kafka, Flink job, decisions back
+    to Kafka, ClickHouse and Grafana. Kappa: one log, one processing path.}
+\end{frame}
+
+\begin{frame}{Life of one transaction}
+  \begin{itemize}
+    \item \todo{Topics in order: transactions.v1 to Flink (keyed by card) to alerts and
+      decisions.v1; labels.v1 arrive 7 days later in event time (spec section 4,
+      contracts/schemas/).}
+    \item \todo{Small TikZ timeline or reuse the box/flow styles from the seminar preamble.}
+    \item \todo{Contracts are frozen; breaking change = new topic version (CLAUDE.md).}
+  \end{itemize}
+  \note{0:45. Follow one card payment through the topics; stress the delayed label.}
+\end{frame}
+
+\begin{frame}{Infrastructure}
+  \begin{itemize}
+    \item \todo{Docker Compose stack, pinned images, ports on 127.0.0.1 (RUNBOOK.md, D13).}
+    \item \todo{Sparkov replay generator, card ids pseudonymised with HMAC (D1, D2).}
+    \item \todo{ClickHouse: Kafka engines, MVs with *OrNull parsers, ReplacingMergeTree
+      (D5, D6, D11).}
+    \item \todo{Grafana dashboard generated from code; gateway probes fail open after
+      200 ms (grafana/dashboards/build\_dashboard.py, docs/experiments.md E2).}
+  \end{itemize}
+  \note{1:15. One sentence per bullet; the why matters more than the what.}
+\end{frame}
+
+\begin{frame}{Demo}
+  \centering
+  \todo{Grafana screenshot (figures/) or live demo clip: make replay, make demo
+    (impossible-travel pair), kill a TaskManager and show recovery (RUNBOOK.md).}
+  \note{1:30. Record the demo separately and cut it in, or show a screenshot and
+    narrate.}
+\end{frame}
+
+\begin{frame}{E1: Throughput}
+  \begin{columns}[c]
+    \column{0.6\textwidth}
+    \includegraphics[width=\linewidth,height=0.75\textheight,keepaspectratio]{fig_e1_scaling.png}
+    \column{0.38\textwidth}
+    \begin{itemize}
+      \item \todo{About 3.2k decisions/s per TaskManager, at least 7.2k with three
+        (docs/experiments.md E1 scaling).}
+      \item \todo{Lesson: one GIL per TaskManager; scale out, not up (D8, D18).}
+    \end{itemize}
+  \end{columns}
+  \note{1:30. Read the figure: processed rate and p95 per step, one line per
+    TaskManager count. 10k/s was not reached on one laptop; say why.}
+\end{frame}
