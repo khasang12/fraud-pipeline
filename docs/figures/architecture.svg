@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 600" width="1040" height="600" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Fraud pipeline architecture</title>
+  <desc id="d">Generator and gateway write transactions to Kafka. The Flink job reads transactions and delayed labels, runs rules and an online model per card, and writes decisions, alerts and dead letters back to Kafka. The gateway reads decisions. ClickHouse ingests every topic and Grafana queries it.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .band-dec { fill: #eef4ff; stroke: #c9dafc; }
+    .band-ana { fill: #eefaf5; stroke: #bfe8d6; }
+    .box { fill: #ffffff; stroke: #c4cbd6; stroke-width: 1.2; }
+    .inner { fill: #f5f7fa; stroke: #dde2ea; }
+    .topic { fill: #fff8eb; stroke: #f0c97a; }
+    .h { fill: #1b2330; font-size: 15px; font-weight: 600; }
+    .t { fill: #3b4656; font-size: 12.5px; }
+    .s { fill: #6b7686; font-size: 11.5px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; fill: #6a4a00; font-size: 12.5px; }
+    .band-dec-label { fill: #2f5fc4; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; }
+    .band-ana-label { fill: #1d8a5c; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; }
+    .title { fill: #1b2330; font-size: 18px; font-weight: 700; }
+    .dec { stroke: #2f6fe0; stroke-width: 2; fill: none; }
+    .ana { stroke: #22a06b; stroke-width: 2; fill: none; }
+    .lab { stroke: #d48806; stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
+    .dlq { stroke: #9aa3af; stroke-width: 1.6; fill: none; stroke-dasharray: 3 3; }
+    .ah-dec { fill: #2f6fe0; } .ah-ana { fill: #22a06b; } .ah-lab { fill: #d48806; } .ah-dlq { fill: #9aa3af; }
+    .lbl-dec { fill: #2f6fe0; font-size: 11.5px; } .lbl-ana { fill: #1d8a5c; font-size: 11.5px; } .lbl-lab { fill: #b06f00; font-size: 11.5px; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .band-dec { fill: #111b2e; stroke: #22365c; }
+      .band-ana { fill: #0f211a; stroke: #1f4636; }
+      .box { fill: #161b22; stroke: #3a4350; }
+      .inner { fill: #1c232c; stroke: #2d3540; }
+      .topic { fill: #2a2214; stroke: #8a6a26; }
+      .h, .title { fill: #e6edf3; }
+      .t { fill: #c3ccd6; }
+      .s { fill: #8b96a3; }
+      .mono { fill: #f0c97a; }
+      .band-dec-label { fill: #7aa7ff; } .band-ana-label { fill: #4cc792; }
+      .dec { stroke: #5b8ff0; } .ah-dec { fill: #5b8ff0; } .lbl-dec { fill: #7aa7ff; }
+      .ana { stroke: #3cbf86; } .ah-ana { fill: #3cbf86; } .lbl-ana { fill: #4cc792; }
+      .lab { stroke: #e0a030; } .ah-lab { fill: #e0a030; } .lbl-lab { fill: #e0a030; }
+    }
+  </style>
+  <defs>
+    <marker id="a-dec" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-dec" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="a-ana" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-ana" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="a-lab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-lab" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="a-dlq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-dlq" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1040" height="600"/>
+  <text class="title" x="24" y="32">Real-time fraud detection: Kappa architecture on one laptop</text>
+
+  <!-- Bands -->
+  <rect class="band-dec" x="12" y="50" width="1016" height="330" rx="12"/>
+  <text class="band-dec-label" x="28" y="72">DECISION PATH  ·  p95 under 200 ms up to 1,000 events/s</text>
+  <rect class="band-ana" x="12" y="396" width="1016" height="190" rx="12"/>
+  <text class="band-ana-label" x="28" y="418">ANALYTICS PATH  ·  about 1 s from event to dashboard</text>
+
+  <!-- Sources -->
+  <rect class="box" x="30" y="100" width="190" height="96" rx="10"/>
+  <text class="h" x="46" y="126">Generator</text>
+  <text class="t" x="46" y="148">Sparkov replay at a set rate</text>
+  <text class="s" x="46" y="168">card number hashed (HMAC)</text>
+  <text class="s" x="46" y="184">labels held 7 days</text>
+
+  <rect class="box" x="30" y="222" width="190" height="96" rx="10"/>
+  <text class="h" x="46" y="248">Gateway simulator</text>
+  <text class="t" x="46" y="270">50 probes/s</text>
+  <text class="s" x="46" y="290">waits 200 ms per decision,</text>
+  <text class="s" x="46" y="306">then fails open (approve)</text>
+
+  <!-- Kafka in -->
+  <rect class="box" x="270" y="90" width="190" height="250" rx="10"/>
+  <text class="h" x="286" y="116">Kafka</text>
+  <text class="s" x="336" y="116">input topics</text>
+  <rect class="topic" x="284" y="134" width="162" height="50" rx="8"/>
+  <text class="mono" x="296" y="155">transactions.v1</text>
+  <text class="s" x="296" y="173">6 partitions</text>
+  <rect class="topic" x="284" y="236" width="162" height="50" rx="8"/>
+  <text class="mono" x="296" y="257">labels.v1</text>
+  <text class="s" x="296" y="275">3 partitions, fraud or not</text>
+
+  <!-- Flink -->
+  <rect class="box" x="510" y="80" width="250" height="276" rx="10"/>
+  <text class="h" x="526" y="106">Flink job</text>
+  <text class="s" x="600" y="106">PyFlink, keyed by card_id</text>
+  <rect class="inner" x="524" y="120" width="222" height="58" rx="7"/>
+  <text class="t" x="536" y="141">Rules (per-card state)</text>
+  <text class="s" x="536" y="160">velocity · impossible travel ·</text>
+  <text class="s" x="536" y="174">Bloom blacklist (off by default)</text>
+  <rect class="inner" x="524" y="188" width="222" height="58" rx="7"/>
+  <text class="t" x="536" y="209">Online model</text>
+  <text class="s" x="536" y="228">logistic regression, learns</text>
+  <text class="s" x="536" y="242">from each delayed label</text>
+  <rect class="inner" x="524" y="256" width="222" height="58" rx="7"/>
+  <text class="t" x="536" y="277">decide()</text>
+  <text class="s" x="536" y="296">score 0.65+ declines; score 0.10+</text>
+  <text class="s" x="536" y="310">or any rule hit sends to review</text>
+  <text class="s" x="526" y="340">checkpoint every 10 s, restore on crash</text>
+  <line x1="635" y1="178" x2="635" y2="186" stroke="#9aa3af" stroke-width="1.5"/>
+  <line x1="635" y1="246" x2="635" y2="254" stroke="#9aa3af" stroke-width="1.5"/>
+
+  <!-- Kafka out -->
+  <rect class="box" x="810" y="90" width="200" height="250" rx="10"/>
+  <text class="h" x="826" y="116">Kafka</text>
+  <text class="s" x="876" y="116">output topics</text>
+  <rect class="topic" x="824" y="134" width="172" height="50" rx="8"/>
+  <text class="mono" x="836" y="155">decisions.v1</text>
+  <text class="s" x="836" y="173">approve / review / decline</text>
+  <rect class="topic" x="824" y="198" width="172" height="50" rx="8"/>
+  <text class="mono" x="836" y="219">alerts.v1</text>
+  <text class="s" x="836" y="237">one per rule hit</text>
+  <rect class="topic" x="824" y="262" width="172" height="50" rx="8"/>
+  <text class="mono" x="836" y="283">dlq.v1</text>
+  <text class="s" x="836" y="301">messages that failed to parse</text>
+
+  <!-- Decision path arrows -->
+  <path class="dec" d="M220,148 L282,155" marker-end="url(#a-dec)"/>
+  <path class="dec" d="M220,250 C252,250 248,176 282,170" marker-end="url(#a-dec)"/>
+  <path class="dec" d="M446,159 L522,149" marker-end="url(#a-dec)"/>
+  <path class="dec" d="M746,285 C780,285 790,160 822,159" marker-end="url(#a-dec)"/>
+  <path class="dec" d="M746,290 C784,290 790,223 822,223" marker-end="url(#a-dec)"/>
+  <path class="dlq" d="M746,296 C784,296 796,287 822,287" marker-end="url(#a-dlq)"/>
+  <path class="dec" d="M996,168 C1022,168 1022,366 900,366 L125,366 L125,320" marker-end="url(#a-dec)"/>
+  <text class="lbl-dec" x="560" y="360">decision read back by the gateway</text>
+
+  <!-- Labels feedback -->
+  <path class="lab" d="M220,184 C262,184 240,280 282,272" marker-end="url(#a-lab)"/>
+  <text class="lbl-lab" x="228" y="300">7 days</text>
+  <text class="lbl-lab" x="228" y="314">later</text>
+  <path class="lab" d="M446,261 C480,261 490,217 522,217" marker-end="url(#a-lab)"/>
+  <text class="lbl-lab" x="466" y="274">learn</text>
+
+  <!-- Analytics -->
+  <rect class="box" x="270" y="440" width="440" height="120" rx="10"/>
+  <text class="h" x="286" y="466">ClickHouse</text>
+  <text class="t" x="286" y="490">Kafka engine tables, then materialized views,</text>
+  <text class="t" x="286" y="508">then ReplacingMergeTree tables (dedup on transaction_id)</text>
+  <text class="s" x="286" y="530">decision_latency view joins decisions to transactions</text>
+  <text class="s" x="286" y="546">bad rows dropped, never block ingestion</text>
+
+  <rect class="box" x="790" y="456" width="220" height="88" rx="10"/>
+  <text class="h" x="806" y="482">Grafana</text>
+  <text class="t" x="806" y="504">live dashboard</text>
+  <text class="s" x="806" y="524">events/s, decisions, latency, alerts</text>
+
+  <path class="ana" d="M420,340 L420,438" marker-end="url(#a-ana)"/>
+  <path class="ana" d="M910,340 L910,412 Q910,424 898,424 L640,424 L640,438" marker-end="url(#a-ana)"/>
+  <text class="lbl-ana" x="430" y="432">all 5 topics</text>
+  <path class="ana" d="M710,500 L788,500" marker-end="url(#a-ana)"/>
+  <text class="lbl-ana" x="722" y="492">SQL</text>
+</svg>

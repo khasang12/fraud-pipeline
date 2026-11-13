@@ -5,17 +5,7 @@ Kafka into a PyFlink job that decides `approve`, `review` or `decline` for each 
 decisions go back to Kafka, and everything lands in ClickHouse for a live Grafana
 dashboard.
 
-```mermaid
-flowchart LR
-    gen[generator: Sparkov replay] -->|transactions.v1| kafka[(Kafka)]
-    gen -->|labels.v1, 7 days later| kafka
-    kafka --> flink[Flink job: rules + model]
-    flink -->|decisions.v1| kafka
-    flink -->|alerts.v1| kafka
-    flink -->|dlq.v1| kafka
-    kafka --> ch[(ClickHouse)]
-    ch --> grafana[Grafana dashboard]
-```
+![Architecture: generator and gateway write to Kafka; the Flink job decides per card and writes decisions back; ClickHouse ingests every topic for Grafana](docs/figures/architecture.svg)
 
 - **Decision path**, under 200 ms: `transactions.v1`, then Flink, then `decisions.v1`.
 - **Analytics path**, about 1 s: ClickHouse Kafka engines, then tables, then Grafana.
