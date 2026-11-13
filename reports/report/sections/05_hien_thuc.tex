@@ -1,0 +1,38 @@
+\chapter{Hiện thực và hạ tầng}
+\label{chap:hien_thuc}
+
+\section{Bộ dịch vụ Docker Compose}
+\label{sec:compose}
+\dy{Các dịch vụ, image ghim phiên bản, giới hạn tài nguyên cho 8 GB (D13), cổng chỉ bind 127.0.0.1. Nguồn: docker-compose.yml, RUNBOOK.md.}
+
+\section{Bộ sinh dữ liệu}
+\label{sec:generator}
+\dy{Phát lại Sparkov, card\_id bằng HMAC (D1), nhãn cho mọi giao dịch (D2), tiền tố demo- (D3). Nguồn: generator/, docs/spec.md mục 5.}
+
+\section{ClickHouse}
+\label{sec:clickhouse}
+\dy{Bảng Kafka engine, MV dùng *OrNull để không chặn topic (D11), ReplacingMergeTree, view decision\_latency (D6). Nguồn: clickhouse/init/.}
+
+\section{Grafana sinh từ mã}
+\label{sec:grafana}
+\dy{build\_dashboard.py sinh fraud.json; không sửa tay. Nguồn: grafana/dashboards/.}
+
+\section{Gateway}
+\label{sec:gateway}
+\dy{Đường đi một yêu cầu: ghi transactions.v1, đọc lại decisions.v1; đo round trip.}
+
+\section{Harness thực nghiệm}
+\label{sec:harness}
+\dy{make sweep, eval\_accuracy.py, tune\_thresholds.py; cách lưu kết quả. Nguồn: harness/.}
+
+\section{Kiểm thử và CI}
+\label{sec:ci}
+\dy{Unit test, contract test, make smoke, ruff và mypy --strict trong CI.}
+
+\section{Các lựa chọn bảo mật}
+\label{sec:bao_mat}
+\dy{Bí mật chỉ trong .env, HMAC thay cho SHA-256, JAR ghim checksum, cổng localhost. Nguồn: docs/spec.md mục 10.}
+
+\section{Các vấn đề gặp phải và cách xử lý}
+\label{sec:van_de}
+\dy{Thread mode của PyFlink (D8), deadlock pybind11 với River (D16), zstd-jni (D9), flink-submit qua docker-entrypoint.sh, Grafana bị OOM. Nguồn: CLAUDE.md mục Gotchas, D1--D13.}

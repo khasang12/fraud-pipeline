@@ -1,0 +1,34 @@
+\chapter{Thiết kế hệ thống}
+\label{chap:thiet_ke}
+
+\section{Kiến trúc tổng thể}
+\label{sec:kien_truc}
+\dy{Đường quyết định (dưới 200 ms) và đường phân tích (khoảng 1 s); Kafka là log chung. Nguồn: README.md, Hình~\ref{fig:kien_truc}.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{architecture.pdf}
+\vspace{5mm}
+\caption[Kiến trúc hệ thống]{Kiến trúc hệ thống. \dy{Chú thích hình.}}
+\label{fig:kien_truc}
+\end{figure}
+
+\section{Các topic và hợp đồng dữ liệu}
+\label{sec:contracts}
+\dy{transactions.v1, labels.v1, decisions.v1, alerts.v1, dlq.v1; schema đóng băng, thay đổi phá vỡ thì tạo topic *.v2. Nguồn: contracts/, docs/spec.md mục 4.}
+
+\section{Flink job theo khóa thẻ}
+\label{sec:flink_job}
+\dy{Luồng toán tử, khóa theo card\_id, trạng thái theo thẻ, nối nhãn trễ. Nguồn: flink-job/job/, docs/spec.md mục 6.}
+
+\section{Các bộ phát hiện}
+\label{sec:detectors}
+\dy{Velocity, impossible travel, blacklist (Bloom filter); dạng hàm thuần fn(txn, state). Nguồn: flink-job/job/detectors.py.}
+
+\section{Hàm quyết định decide()}
+\label{sec:decide}
+\dy{Kết hợp cảnh báo luật và điểm mô hình; ngưỡng review 0,10 và decline 0,65 (D19). Nguồn: flink-job/job/decision.py.}
+
+\section{Các lựa chọn thiết kế và sai lệch}
+\label{sec:sai_lech_thiet_ke}
+\dy{D14 mô hình ngoài Flink state; D17 ngưỡng velocity và impossible travel; D18 bỏ watermark; D20 blacklist chỉ gửi review. Nguồn: docs/spec.md mục 9.}

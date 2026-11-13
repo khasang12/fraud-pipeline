@@ -1,0 +1,30 @@
+\chapter{Cơ sở lý thuyết}
+\label{chap:co_so}
+
+\section{Thời gian sự kiện, trạng thái theo khóa và checkpoint}
+\label{sec:flink_khai_niem}
+\dy{Event time và processing time; keyed state; checkpoint và khôi phục. B có thể đọc lại. Nguồn: reports/seminar phần B.}
+
+\section{Bloom filter}
+\label{sec:bloom}
+\dy{Cấu trúc $m$ bit, $k$ hàm băm, $n$ phần tử; không có âm tính giả. Nguồn: reports/seminar phần C.}
+
+\begin{ctbox}
+\begin{equation}
+  p \approx \left(1 - e^{-kn/m}\right)^{k}
+  \label{eq:bloom_fpr}
+\end{equation}
+\end{ctbox}
+\dy{Giải thích từng ký hiệu và cách chọn $m$, $k$ cho 1M phần tử.}
+
+\section{Hồi quy logistic trực tuyến với SGD}
+\label{sec:logreg}
+\dy{Hàm mất mát log loss với L2, chuẩn hóa chạy, one-hot cho chuỗi, hệ số chặn khởi tạo $-4$. Nguồn: flink-job/job/model.py, spec D16.}
+
+\section{Học với nhãn trễ}
+\label{sec:nhan_tre}
+\dy{Nhãn đến sau 7 ngày; bộ đệm đặc trưng chờ nhãn; ảnh hưởng tới đánh giá. Nguồn: spec D14, D19.}
+
+\section{Các độ đo đánh giá}
+\label{sec:do_do}
+\dy{Precision, recall, F1, PR-AUC, ROC-AUC; vì sao PR-AUC phù hợp khi tỉ lệ gian lận chỉ 0,58\%.}

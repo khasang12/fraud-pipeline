@@ -1,0 +1,66 @@
+\chapter{Thực nghiệm và đánh giá}
+\label{chap:danh_gia}
+
+\section{Môi trường thực nghiệm}
+\label{sec:moi_truong}
+\dy{Máy, Docker Desktop, cấu hình .env, commit và tag v1.0, dữ liệu fraudTrain.csv. Nguồn: docs/experiments.md.}
+
+\section{E1: Thông lượng}
+\label{sec:e1}
+\dy{Load sweep 3 lần lặp; mở rộng theo số TM; CPU và bộ nhớ. Nguồn: docs/experiments.md mục E1.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_e1_scaling.png}
+\vspace{5mm}
+\caption[E1: thông lượng theo số TaskManager]{E1: thông lượng theo số TaskManager. \dy{Chú thích hình.}}
+\label{fig:e1_scaling}
+\end{figure}
+
+\section{E2: Độ trễ}
+\label{sec:e2}
+\dy{p50, p95, p99 theo tải; ngưỡng 200 ms giữ được tới mức tải nào. Nguồn: docs/figures/e2\_summary.json.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_e2_latency.png}
+\vspace{5mm}
+\caption[E2: độ trễ quyết định theo tải]{E2: độ trễ quyết định theo tải. \dy{Chú thích hình.}}
+\label{fig:e2_latency}
+\end{figure}
+
+\section{E3: Độ chính xác}
+\label{sec:e3}
+\dy{Precision, recall, F1, PR-AUC, ROC-AUC, ma trận nhầm lẫn; so sánh chỉ luật và chỉ mô hình. Nguồn: docs/figures/e3\_summary.json.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{fig_e3_confusion_matrix.png}
+\vspace{5mm}
+\caption[E3: ma trận nhầm lẫn]{E3: ma trận nhầm lẫn. \dy{Chú thích hình.}}
+\label{fig:e3_confusion}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_e3_ablation.png}
+\vspace{5mm}
+\caption[E3: so sánh luật, mô hình và kết hợp]{E3: so sánh luật, mô hình và kết hợp. \dy{Chú thích hình.}}
+\label{fig:e3_ablation}
+\end{figure}
+
+\section{E4: Luật và Bloom filter}
+\label{sec:e4}
+\dy{Số cảnh báo mỗi luật; FPR đo được của Bloom filter ở 1M phần tử so với công thức~\eqref{eq:bloom_fpr}. Nguồn: docs/figures/e4\_summary.json.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_e4_rules_bloom.png}
+\vspace{5mm}
+\caption[E4: cảnh báo theo luật và FPR của Bloom filter]{E4: cảnh báo theo luật và FPR của Bloom filter. \dy{Chú thích hình.}}
+\label{fig:e4_rules_bloom}
+\end{figure}
+
+\section{Các yếu tố ảnh hưởng tới tính hợp lệ}
+\label{sec:hop_le}
+\dy{Mô hình mất khi TM khởi động lại (D14); dữ liệu Sparkov không có di chuyển thật (D17); blacklist tắt trong E1--E3 (D20); chỉ một laptop.}

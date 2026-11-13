@@ -1,0 +1,56 @@
+\appendix
+\fancyfoot{}
+\fancyfoot[L]{\footnotesize Báo cáo Mini-project}
+\fancyfoot[R]{\footnotesize Trang {\thepage}/\pageref{LastPage}}
+
+\chapter{Các sai lệch so với tài liệu nhóm}
+\label{app:sai_lech}
+\thispagestyle{fancy}
+\dy{Tóm tắt bảng ở docs/spec.md mục 9; mỗi dòng một câu.}
+
+\begin{longtable}{p{0.08\textwidth}p{0.42\textwidth}p{0.4\textwidth}}
+\caption{Tóm tắt các sai lệch D1--D20}\label{tab:sai_lech}\\
+\toprule
+\textbf{Mã} & \textbf{Thay đổi} & \textbf{Lý do} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Thay đổi} & \textbf{Lý do} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+D1  & \dy{HMAC cho card\_id} & \dy{} \\
+D2  & \dy{Nhãn cho mọi giao dịch} & \dy{} \\
+D3  & \dy{Tiền tố demo-} & \dy{} \\
+D4  & \dy{make lag thay panel lag} & \dy{} \\
+D5  & \dy{kafka\_flush\_interval\_ms} & \dy{} \\
+D6  & \dy{decision\_latency qua join} & \dy{} \\
+D7  & \dy{Schema dlq.v1} & \dy{} \\
+D8  & \dy{PyFlink thread mode} & \dy{} \\
+D9  & \dy{Thêm zstd-jni} & \dy{} \\
+D10 & \dy{Không có Kafka key} & \dy{} \\
+D11 & \dy{MV dùng *OrNull} & \dy{} \\
+D12 & \dy{Ghim ==, không hash} & \dy{} \\
+D13 & \dy{Tài nguyên cho 8 GB} & \dy{} \\
+D14 & \dy{Mô hình ngoài Flink state} & \dy{} \\
+D15 & \dy{Nạp blacklist từ file} & \dy{} \\
+D16 & \dy{Hồi quy logistic tự viết} & \dy{} \\
+D17 & \dy{Ngưỡng velocity, impossible travel} & \dy{} \\
+D18 & \dy{Bỏ watermark} & \dy{} \\
+D19 & \dy{Ngưỡng decide()} & \dy{} \\
+D20 & \dy{Blacklist chỉ gửi review} & \dy{} \\
+\end{longtable}
+
+\chapter{Tái lập thực nghiệm}
+\label{app:tai_lap}
+\thispagestyle{fancy}
+\dy{Mọi kết quả lấy từ tag v1.0. Ghi chú thời gian chạy và yêu cầu dữ liệu cho từng lệnh.}
+
+\begin{lstlisting}[language=bash, caption={Các lệnh tái lập E1--E4}, label={lst:tai_lap}]
+git checkout v1.0
+make sweep RATES=1000,2500,5000,10000 STEP=60   # E1
+make e2                                          # E2
+make eval-e3                                     # E3
+make e4 DATA=data/raw/fraudTrain.csv             # E4
+\end{lstlisting}
