@@ -44,5 +44,7 @@ For real runs, download `fraudTrain.csv` from Kaggle (`kartik2112/fraud-detectio
 | [docs/development.md](docs/development.md) | Component architecture, detectors, online model, workflow |
 | [docs/team-plan.md](docs/team-plan.md) | Owners, schedule, milestones |
 | [docs/spec.md](docs/spec.md) | Implementation spec and deviations from the team spec |
-| [reports/seminar/](reports/seminar/) | Seminar slides (LaTeX); see its README |
+| [reports/seminar-slides/](reports/seminar-slides/) | Seminar slides (LaTeX); see its README |
+| [reports/miniproject-report/](reports/miniproject-report/) | Mini-project report (LaTeX, Vietnamese); see its README |
+| [reports/miniproject-slides/](reports/miniproject-slides/) | Mini-project slides (LaTeX); see its README |
 | [Technical spec](https://claude.ai/artifact/CED5taqjZNcZ6sRxnwuPFu) · [Project plan](https://claude.ai/artifact/AaXRhT6GCYWJ7PdAyr7DUf) | Team documents |

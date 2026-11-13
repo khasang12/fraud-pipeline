@@ -24,31 +24,22 @@
 \end{frame}
 
 \begin{frame}{E2: Latency}
-  \begin{columns}[c]
-    \column{0.6\textwidth}
-    \includegraphics[width=\linewidth,height=0.75\textheight,keepaspectratio]{fig_e2_latency.png}
-    \column{0.38\textwidth}
-    \begin{itemize}
-      \item \todo{200 ms target holds up to 1,000 events/s; knee between 1,500 and 2,000
-        (docs/experiments.md E2, docs/figures/e2\_summary.json).}
-      \item \todo{Tails come in bursts; visibility latency flat at about 275 ms (E2).}
-    \end{itemize}
-  \end{columns}
-  \note{2:00. Explain p50/p95/p99 and the gateway fail-open count.}
+  \centering
+  \includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{fig_e2_latency.png}
+  \par\smallskip
+  \todo{200 ms target holds up to 1,000 events/s (experiments.md E2, e2\_summary.json).}
+  \note{2:00. Explain p50/p95/p99 and the gateway fail-open count.
+    \todo{Knee between 1,500 and 2,000 events/s; tails come in bursts; visibility latency
+    flat at about 275 ms (docs/experiments.md E2).}}
 \end{frame}
 
 \begin{frame}{E4: Rules and Bloom filter}
-  \begin{columns}[c]
-    \column{0.6\textwidth}
-    \includegraphics[width=\linewidth,height=0.75\textheight,keepaspectratio]{fig_e4_rules_bloom.png}
-    \column{0.38\textwidth}
-    \begin{itemize}
-      \item \todo{Bloom FPR 0.99\% at 1M entries, matches the 1\% design
-        (docs/experiments.md E4, docs/figures/e4\_summary.json).}
-      \item \todo{Blacklist precision stays near the 0.58\% base rate on a replay
-        (issue \#15, D20).}
-    \end{itemize}
-  \end{columns}
+  \centering
+  \includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{fig_e4_rules_bloom.png}
+  \par\smallskip
+  \todo{Bloom FPR 0.99\% at 1M entries, matches the 1\% design (experiments.md E4).}
   \note{1:30. The filter works; the data has no report date, so the blacklist cannot
-    carry signal here.}
+    carry signal here.
+    \todo{Blacklist precision stays near the 0.58\% base rate on a replay (issue \#15,
+    D20, docs/figures/e4\_summary.json).}}
 \end{frame}

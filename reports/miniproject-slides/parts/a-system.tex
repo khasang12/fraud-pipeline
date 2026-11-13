@@ -6,23 +6,34 @@
   \begin{itemize}
     \item \todo{Card fraud must be decided before the payment is approved: approve,
       review or decline per transaction (README.md).}
-    \item \todo{Targets: p95 decision latency under 200 ms, 10k events/s (README.md
-      decision path; docs/experiments.md E1 mentions the 10k target).}
+    \item \todo{Targets: p95 decision latency under 200 ms (README.md decision path),
+      10k events/s (team spec: docs/spec.md line 118, docs/experiments.md line 6).}
     \item \todo{Constraint: everything runs on one laptop, Docker Desktop with 8 GB (spec
       section 1, D13).}
   \end{itemize}
-  \note{1:00. Includes the title and overview frames: introduce the team, then the problem
+  \note{0:45. Includes the title and overview frames: introduce the team, then the problem
     and the three targets.}
 \end{frame}
 
 \begin{frame}{Architecture}
   \centering
-  \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{architecture.pdf}
-  \par\smallskip
-  \todo{Point out Kafka as the shared log; decision path (under 200 ms) vs.\ analytics
-    path (about 1 s) (README.md).}
-  \note{1:00. Walk left to right: generator and gateway, Kafka, Flink job, decisions back
-    to Kafka, ClickHouse and Grafana. Kappa: one log, one processing path.}
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{architecture.pdf}
+  \note{0:45. Walk left to right: generator and gateway, Kafka, Flink job, decisions back
+    to Kafka, ClickHouse and Grafana. Kappa: one log, one processing path.
+    \todo{Point out Kafka as the shared log; decision path (under 200 ms) vs.\ analytics
+    path (about 1 s) (README.md).}}
+\end{frame}
+
+\begin{frame}{Decision path}
+  \centering
+  % trim is in pt of the 780x435 source: keeps the generator/gateway/Flink row down to
+  % the decisions.v1 lane.
+  \includegraphics[trim=15 195 15 46, clip, width=\textwidth]{architecture}
+  \par\medskip
+  \todo{One line: transactions.v1 to Flink to decisions.v1, p95 under 200 ms (README.md).}
+  \note{0:45. Zoom on the blue arrows only: generator and gateway write transactions.v1,
+    the Flink job keys by card, runs rules and model, and decide() writes decisions.v1.
+    The gateway waits 200 ms, then fails open.}
 \end{frame}
 
 \begin{frame}{Life of one transaction}
@@ -33,7 +44,7 @@
     \item \todo{Small TikZ timeline or reuse the box/flow styles from the seminar preamble.}
     \item \todo{Contracts are frozen; breaking change = new topic version (CLAUDE.md).}
   \end{itemize}
-  \note{0:45. Follow one card payment through the topics; stress the delayed label.}
+  \note{0:30. Follow one card payment through the topics; stress the delayed label.}
 \end{frame}
 
 \begin{frame}{Infrastructure}
@@ -57,16 +68,11 @@
 \end{frame}
 
 \begin{frame}{E1: Throughput}
-  \begin{columns}[c]
-    \column{0.6\textwidth}
-    \includegraphics[width=\linewidth,height=0.75\textheight,keepaspectratio]{fig_e1_scaling.png}
-    \column{0.38\textwidth}
-    \begin{itemize}
-      \item \todo{About 3.2k decisions/s per TaskManager, at least 7.2k with three
-        (docs/experiments.md E1 scaling).}
-      \item \todo{Lesson: one GIL per TaskManager; scale out, not up (D8, D18).}
-    \end{itemize}
-  \end{columns}
+  \centering
+  \includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{fig_e1_scaling.png}
+  \par\smallskip
+  \todo{About 3.2k decisions/s per TaskManager, at least 7.2k with three (experiments.md E1).}
   \note{1:30. Read the figure: processed rate and p95 per step, one line per
-    TaskManager count. 10k/s was not reached on one laptop; say why.}
+    TaskManager count. 10k/s was not reached on one laptop; say why.
+    \todo{Lesson: one GIL per TaskManager; scale out, not up (D8, D18).}}
 \end{frame}
