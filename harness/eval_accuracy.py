@@ -22,10 +22,10 @@ ROOT = Path(__file__).resolve().parent.parent
 for sub in ("contracts", "flink-job"):
     sys.path.insert(0, str(ROOT / sub))
 
-from job.decision import HARD_DECLINE_RULES, REVIEW_RULES, REVIEW_SCORE_THRESHOLD  # noqa: E402
+from job.decision import REVIEW_RULES, REVIEW_SCORE_THRESHOLD  # noqa: E402
 
 DEFAULT_CLICKHOUSE_URL = "http://127.0.0.1:8123"
-RULES = HARD_DECLINE_RULES | REVIEW_RULES
+RULES = REVIEW_RULES
 
 log = logging.getLogger("eval_accuracy")
 

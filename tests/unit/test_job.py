@@ -67,6 +67,12 @@ def test_decide_thresholds():
     assert d_alert_travel.decision == "review"
     assert "IMPOSSIBLE_TRAVEL" in d_alert_travel.reasons
 
+    # Blacklist -> review only (spec D20)
+    alert_bl = Alert(**{**alert_vel.__dict__, "alert_id": "a3", "rule": "BLACKLIST"})
+    d_alert_bl = decision.decide(TXN, [alert_bl], 0.05, model.MODEL_VERSION)
+    assert d_alert_bl.decision == "review"
+    assert d_alert_bl.reasons == ["BLACKLIST"]
+
 
 def test_bad_message_becomes_dead_letter():
     raw = '{"schema_version":1,"transaction_id":"x"}'

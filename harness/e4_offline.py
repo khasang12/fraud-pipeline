@@ -72,7 +72,7 @@ def run(path: Path, listed: list[str], decoys: int, probes: int) -> dict[str, An
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--data-file", type=Path, required=True)
-    p.add_argument("--fraction", type=float, default=0.01)
+    p.add_argument("--fraction", type=float, default=0.5)
     p.add_argument("--decoys", type=int, default=999_000)
     p.add_argument("--probes", type=int, default=1_000_000)
     p.add_argument("--out", type=Path, default=Path("docs/figures/e4_summary.json"))

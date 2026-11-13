@@ -30,33 +30,33 @@ small for accuracy metrics and far below the 10k events/s target.
 ## E4 results (offline)
 
 `make e4 DATA=data/raw/fraudTrain.csv` replays fraudTrain (1,296,675 rows, 0.58% fraud)
-through the job's own detectors and Bloom filter, without Flink. The blacklist holds 1% of
-the 762 fraud cards (8 cards, seed 12; spec D20). Run once with only those cards, and once
-with 999,000 decoy ids added to bring the filter near its 1M design load. Output:
+through the job's own detectors and Bloom filter, without Flink. The blacklist holds half of
+the 762 fraud cards (381, seed 12). Run once with only those cards, and once with 999,000
+decoy ids added to bring the filter near its 1M design load. Output:
 `docs/figures/e4_summary.json`.
 
 Bloom filter (9,585,058 bits, 7 hashes):
 
 | Entries | FPR, 1M random probes | Unlisted real cards hit | Load time |
 |---|---|---|---|
-| 8 | 0.000% | 0 of 975 | about 0 s |
-| 999,008 | 0.993% | 4 of 975 (2,064 rows) | 3.6 s |
+| 381 | 0.000% | 0 of 602 | about 0 s |
+| 999,381 | 0.994% | 3 of 602 (2,054 rows) | 4.5 s |
 
 The measured FPR matches the 1% design target. The bit array is 1.2 MB per operator.
 
-Alerts per rule (rules from spec D17, blacklist size from D20):
+Alerts per rule (rules from spec D17):
 
 | Rule | Alerts | Share of rows | Precision |
 |---|---|---|---|
-| BLACKLIST | 13,352 | 1.03% | 0.61% |
+| BLACKLIST | 492,752 | 38.0% | 0.77% |
 | IMPOSSIBLE_TRAVEL | 20,150 | 1.55% | 1.13% |
 | VELOCITY | 595 | 0.046% | 21.3% |
 
 The filter works as designed, but a card-level blacklist has no signal on a replay: most of a
-fraud card's transactions are legitimate, so precision stays near the 0.58% base rate at any
-size. Listing half the fraud cards (381) hard-declined 38.0% of rows at 0.77% precision, so
-the list was cut to 1% (issue #15). A real blacklist would take effect only after the card is
-reported. Impossible travel is limited by the data, since Sparkov has no real travel (spec D17).
+fraud card's transactions are legitimate, so precision is close to the 0.58% base rate. A
+real blacklist would take effect only after the card is reported. So `BLACKLIST` sends to
+review, not decline, and E1-E3 run with `BLACKLIST_FILE` unset (spec D20, issue #15).
+Impossible travel is limited by the data, since Sparkov has no real travel (spec D17).
 
 ## Reproduce
 

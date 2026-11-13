@@ -33,7 +33,7 @@ def build(cards: list[str], key: bytes, fraction: float, decoys: int, seed: int)
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--data-file", action="append", type=Path, help="Sparkov CSV, repeatable")
-    p.add_argument("--fraction", type=float, default=0.01, help="fraud cards to list, spec D20")
+    p.add_argument("--fraction", type=float, default=0.5, help="share of fraud cards to blacklist")
     p.add_argument("--decoys", type=int, default=0, help="random ids added to fill the filter")
     p.add_argument("--seed", type=int, default=12)
     p.add_argument("--out", type=Path, default=Path("data/blacklist.txt"))
