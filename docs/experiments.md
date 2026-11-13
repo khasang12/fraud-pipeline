@@ -27,6 +27,37 @@ small for accuracy metrics and far below the 10k events/s target.
   transaction, legitimate ones included, and `BLACKLIST` hard-declines: with half the fraud
   cards listed, 38% of fraudTrain rows are declined.
 
+## E3 results
+
+Fresh stack (`make reset`, `make up`) at commit `cc7468a`, then all of fraudTrain
+(1,296,675 rows, 7,506 fraud, 0.58%) replayed at 2,500 events/s with labels 7 days late in
+event time. `BLACKLIST_FILE` unset (spec D20). Every transaction got exactly one decision,
+the DLQ stayed empty, and the TaskManager did not restart (spec D14). Thresholds: review at
+score >= 0.10, decline at >= 0.65 (spec D19). Output: `docs/figures/e3_summary.json`,
+`fig_e3_confusion_matrix.png`, `fig_e3_ablation.png`.
+
+Model score: PR-AUC 0.216, ROC-AUC 0.825. The scores include the first week, before any
+label has arrived, so they sit slightly below the offline tuning run (PR-AUC 0.245), which
+leaves that week out.
+
+| Prediction | Precision | Recall | F1 | FPR |
+|---|---|---|---|---|
+| Rules only (any rule alert) | 1.66% | 4.54% | 0.024 | 1.57% |
+| Model only (score >= 0.10) | 29.84% | 35.62% | 0.325 | 0.49% |
+| Combined, review or decline | 9.90% | 38.76% | 0.158 | 2.05% |
+| Combined, decline only | 56.45% | 3.73% | 0.070 | 0.02% |
+
+Decisions: 1,267,281 approve (4,597 fraud missed), 28,898 review (2,629 fraud), 496 decline
+(280 fraud).
+
+The model does most of the work. The rules add 3.1 points of recall (235 frauds the model
+scored below 0.10) but about 20,200 false positives, so combined precision falls from 30% to
+10%. Nearly all of that cost is impossible travel: 19,908 rows flagged by it alone, 176 of
+them fraud (0.9%), because Sparkov merchant coordinates are not real locations (spec D17).
+Velocity alone is cheaper: 377 rows, 52 fraud (14%). The model is weak on its own as well:
+its features are per transaction only, with no per-card history such as amount against the
+card's average.
+
 ## E4 results (offline)
 
 `make e4 DATA=data/raw/fraudTrain.csv` replays fraudTrain (1,296,675 rows, 0.58% fraud)
@@ -70,3 +101,7 @@ make e4 DATA=data/raw/fraudTrain.csv
 # All figures (newest results/<run> plus docs/figures/e3_summary.json)
 poetry run python scripts/plot_figures.py --out-dir docs/figures
 ```
+
+Figures in `docs/figures/` are committed, because `results/` is git-ignored and the report
+needs the PNGs. Commit a PNG only when it comes from a full run, together with the summary
+JSON or run it was drawn from.
