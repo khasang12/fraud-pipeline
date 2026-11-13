@@ -58,6 +58,24 @@ Velocity alone is cheaper: 377 rows, 52 fraud (14%). The model is weak on its ow
 its features are per transaction only, with no per-card history such as amount against the
 card's average.
 
+### Rule policy (offline, spec D21)
+
+The E3 numbers above are from `cc7468a`, where every rule alert sent a transaction to review.
+`harness/tune_thresholds.py` replays fraudTrain through the job's detectors and model without
+Flink and compares ways to combine them (1,284,569 rows scored after a 7-day warm-up, 7,455
+fraud). Its "any rule reviews" row matches the pipeline run within 2 points.
+
+| Policy, flagged = review or decline | Flagged | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Model only (score >= 0.10) | 8,890 | 31.6% | 37.7% | 0.344 |
+| Any rule reviews (E3 run above) | 29,182 | 10.4% | 40.7% | 0.166 |
+| Velocity only, travel dropped (D21) | 9,408 | 30.4% | 38.4% | 0.340 |
+| Travel only with score >= 0.03 | 9,687 | 30.0% | 38.9% | 0.339 |
+| Travel only with score >= 0.05 | 9,522 | 30.3% | 38.7% | 0.340 |
+
+Impossible travel no longer sends to review. Re-run E3 on the stack to replace the table
+above with D21 numbers.
+
 ## E4 results (offline)
 
 `make e4 DATA=data/raw/fraudTrain.csv` replays fraudTrain (1,296,675 rows, 0.58% fraud)

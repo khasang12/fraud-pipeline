@@ -16,3 +16,23 @@ def test_sweep_and_pick() -> None:
     review, decline = pick(list(rows.values()), decline_precision=0.9)
     assert decline == 0.7
     assert review == 0.25  # best F1 below the decline threshold
+
+
+def test_compare_policies_gates_travel_on_score() -> None:
+    from job.decision import REVIEW_SCORE_THRESHOLD
+    from tune_thresholds import POLICIES, compare_policies
+
+    high = REVIEW_SCORE_THRESHOLD + 0.01
+    travel = frozenset({"IMPOSSIBLE_TRAVEL"})
+    scored = [
+        (high, True, frozenset()),  # model catches it
+        (0.04, True, travel),  # travel with a middling score
+        (0.01, False, travel),  # travel with a low score
+        (0.01, False, frozenset({"VELOCITY"})),
+    ]
+    rows = dict(zip(POLICIES, compare_policies(scored), strict=True))
+    assert (rows["model only"].flagged, rows["model only"].tp) == (1, 1)
+    assert (rows["any rule reviews"].flagged, rows["any rule reviews"].tp) == (4, 2)
+    assert (rows["velocity only (D21)"].flagged, rows["velocity only (D21)"].tp) == (2, 1)
+    assert (rows["travel needs score >= 0.03"].flagged, rows["travel needs score >= 0.03"].tp) == (3, 2)
+    assert (rows["travel needs score >= 0.05"].flagged, rows["travel needs score >= 0.05"].tp) == (2, 1)
