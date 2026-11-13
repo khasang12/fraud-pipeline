@@ -89,6 +89,9 @@ services:
     command: taskmanager
     depends_on:
       jobmanager: {condition: service_healthy}
+    # E1 scaling: in thread mode one TaskManager is one Python interpreter (one GIL), so more
+    # throughput needs more TaskManagers. Pair with TASK_SLOTS=1 and FLINK_PARALLELISM=TM_REPLICAS.
+    deploy: {replicas: "${TM_REPLICAS:-1}"}
     cpus: ${TM_CPUS:-3}
     mem_limit: ${TM_MEM:-2500m}
 

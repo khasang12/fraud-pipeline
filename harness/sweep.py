@@ -24,7 +24,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 BOOTSTRAP = "127.0.0.1:9094"  # port is bound to IPv4 only
-LIMIT_SUFFIXES = ("_CPUS", "_MEM", "PARALLELISM", "SLOTS")
+LIMIT_SUFFIXES = ("_CPUS", "_MEM", "PARALLELISM", "SLOTS", "_REPLICAS")
 SAMPLE_EVERY = 5.0
 DRAIN_TIMEOUT = 120.0
 FULL_DATA = ROOT / "data" / "raw" / "fraudTrain.csv"
@@ -35,6 +35,16 @@ UNITS = {"B": 1 / 2**20, "KiB": 1 / 2**10, "MiB": 1.0, "GiB": 2**10, "kB": 1e3 /
 def read_env(path: Path) -> dict[str, str]:
     lines = path.read_text().splitlines()
     return dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
+
+
+def run_env(path: Path) -> dict[str, str]:
+    """.env plus shell overrides of resource settings, matching what docker compose uses.
+
+    Without the overrides, meta.json would record the wrong limits for a run such as
+    `FLINK_PARALLELISM=2 make sweep`.
+    """
+    overrides = {k: v for k, v in os.environ.items() if k.endswith(LIMIT_SUFFIXES)}
+    return read_env(path) | overrides
 
 
 def limits(env: dict[str, str]) -> dict[str, str]:
@@ -261,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"step {st['rate']:>6}/s  skip {st['skip']:>9,}  rows {st['rows']:>9,}{note}")
         return 0
     # Read after validation and --dry-run, so neither needs .env (CI has none).
-    env = read_env(ROOT / ".env")
+    env = run_env(ROOT / ".env")
     stack = Stack(env)
     sh(*compose("build", "-q", "generator", "gateway"))
 
