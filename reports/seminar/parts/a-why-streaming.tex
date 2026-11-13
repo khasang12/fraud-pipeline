@@ -6,8 +6,17 @@
 \subsection{Why streaming}
 
 \begin{frame}{Was this you?}
-  \centering
-  \input{figures/hook-phone}
+  \begin{columns}[c]
+    \column{0.52\textwidth}
+    \centering
+    \resizebox{\linewidth}{!}{\input{figures/hook-phone}}
+    \column{0.46\textwidth}
+    \begin{itemize}
+      \item Every card payment is checked \textbf{before} it is approved.
+      \item<2-> The check has a fraction of a second, or the queue at the till grows.
+      \item<2-> Payments never stop, so the check never stops either.
+    \end{itemize}
+  \end{columns}
   \note{1:00. Ask the room: who has had this text seconds after paying? Wait for hands.
     Click: between your tap and that text, a system decided whether you are you, in about
     the time it takes to blink. That system never stops: payments arrive all day, every day.
@@ -16,9 +25,18 @@
 
 \begin{frame}{Same data, different moment}
   \centering
-  \resizebox{0.95\textwidth}{!}{\input{figures/batch-vs-stream}}
-  \vfill
-  \onslide<4->{\large The value of a decision decays with time.}
+  \resizebox{0.9\textwidth}{!}{\input{figures/batch-vs-stream}}
+  \par\medskip
+  \begin{columns}[T]
+    \column{0.46\textwidth}
+    \onslide<3->{\textcolor{red!75!black}{\textbf{Batch}}: collect all day, process at night.
+      Answers arrive hours after the events.}
+    \column{0.46\textwidth}
+    \onslide<4->{\textcolor{green!50!black}{\textbf{Stream}}: process each event as it
+      arrives. Answers arrive in milliseconds.}
+  \end{columns}
+  \par\medskip
+  \onslide<4->{\textbf{The value of a decision decays with time.}}
   \note{1:00. Click 1: a card is stolen at 9:00. Click 2: the thief starts spending.
     Click 3: a batch system runs the same rule in tonight's job and flags the card tomorrow
     morning, after dozens of charges. Click 4: a streaming system runs the same rule on each
@@ -27,7 +45,15 @@
 
 \begin{frame}{A batch has an end. A stream does not.}
   \centering
-  \resizebox{0.85\textwidth}{!}{\input{figures/bounded-unbounded}}
+  \resizebox{0.8\textwidth}{!}{\input{figures/bounded-unbounded}}
+  \par\medskip
+  \begin{columns}[T]
+    \column{0.42\textwidth}
+    Wait for all the data, then compute once. The result is final.
+    \column{0.52\textwidth}
+    \onslide<2->{The data never finishes, so compute continuously. Results are
+      provisional and update as events arrive.}
+  \end{columns}
   \note{0:30. Bounded data has a last row, so we can wait for it and compute. Click:
     unbounded data keeps arriving, so we must compute while it flows, with partial
     information. Part B is about exactly that.}
@@ -38,7 +64,12 @@
   \vfill
   \input{figures/use-cases}
   \vfill
-  {\large Fast events, short decision window.}
+  \begin{itemize}
+    \item Each domain asks a question that is only worth answering \textbf{now}: is this
+      payment fraud? what should this ride cost? which ad wins this slot? is the service
+      down? is this machine about to fail?
+    \item Same shape everywhere: fast events, a short decision window.
+  \end{itemize}
   \vfill
   \note{0:30. Pricing a ride, bidding for an ad slot, paging an engineer, spotting a
     failing sensor: same shape. Fraud stays our running example.}
@@ -48,9 +79,14 @@
 
 \begin{frame}{Lambda: run both}
   \centering
-  \vfill
-  \resizebox{0.85\textwidth}{!}{\input{figures/lambda}}
-  \vfill
+  \resizebox{0.72\textwidth}{!}{\input{figures/lambda}}
+  \begin{itemize}\small
+    \item<2-> \textbf{Batch layer}: recomputes views from all history. Exact, but hours late.
+    \item<3-> \textbf{Speed layer}: covers only the last few hours. Fast, but approximate.
+    \item<4-> \textbf{Serving layer}: merges both views to answer queries.
+    \item<5-> \textcolor{red!75!black}{\textbf{The catch}}: the same logic is written twice, in
+      two engines, and the two copies drift apart.
+  \end{itemize}
   \note{1:30. We want fast and accurate. Nathan Marz's answer, the Lambda architecture:
     run both. Click: a batch layer recomputes accurate views from all history, hours late.
     Click: a speed layer covers the last hours, fast but approximate. Click: serving merges
@@ -60,9 +96,14 @@
 
 \begin{frame}{Kappa: one engine, a log you can rewind}
   \centering
-  \vfill
-  \resizebox{0.95\textwidth}{!}{\input{figures/kappa}}
-  \vfill
+  \resizebox{0.85\textwidth}{!}{\input{figures/kappa}}
+  \begin{itemize}\small
+    \item \textbf{Log}: keeps every event, in order, for as long as retention allows.
+      \textbf{One stream job} computes the results.
+    \item<2-> \textbf{Logic changes}: deploy a new version of the job next to the old one.
+    \item<3-> \textbf{Reprocess}: the new job reads the log from the start and catches up.
+    \item<4-> \textbf{Switch over}: point outputs to the new job and retire the old one.
+  \end{itemize}
   \note{1:30. Jay Kreps, 2014: drop the batch layer. Keep every event in a replayable log
     and run one stream job. Click: logic changes? Start version 2. Click: replay history
     through it from the start of the log. Click: when it has caught up, switch over and
@@ -70,27 +111,39 @@
 \end{frame}
 
 \begin{frame}{Lambda or Kappa?}
-  \centering
-  \begin{tikzpicture}[card/.style={draw=structure.fg, very thick, rounded corners=4pt,
-      minimum width=5.6cm, minimum height=2.4cm, align=center}]
-    \node[card] (l) at (0,0) {\textbf{Lambda}\\[4pt]\small 2 engines, 2 code paths\\
-      \small heavy history in batch};
-    \node[card] (k) at (6.6,0) {\textbf{Kappa}\\[4pt]\small 1 engine, 1 code path\\
-      \small needs a long-retention log};
-    \begin{scope}[visible on=<2->, shift={(0.6,-2.6)}]
-      \node[font=\small\bfseries, text=green!50!black] at (2.7,0.75) {Our running example is Kappa};
-      \node[box] (t) at (0,0) {card taps};
-      \node[box, right=8mm of t] (kf) {Kafka log};
-      \node[box, right=8mm of kf] (fl) {one Flink job};
-      \node[box, right=8mm of fl] (d) {approve / decline};
-      \draw[flow] (t) -- (kf); \draw[flow] (kf) -- (fl); \draw[flow] (fl) -- (d);
-    \end{scope}
-  \end{tikzpicture}
-  \note{1:30. Lambda still fits when heavy recomputation over years of history is cheaper
-    in batch, for example training a large model. Kappa fits when one engine can do both
-    and the log keeps enough history. Click: our running example is Kappa: card taps into a
-    Kafka log, one Flink job decides. Hand over: inside that Flink box, time gets tricky.
-    Tâm?}
+  \centering\small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{@{}>{\bfseries}p{2.7cm}>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}p{5.3cm}@{}}
+    \rowcolor{structure.fg}
+    & \textcolor{white}{\textbf{Lambda}} & \textcolor{white}{\textbf{Kappa}} \\
+    Engines & batch + stream & stream only \\
+    \rowcolor{structure.fg!8}
+    Code paths & two, kept in sync by hand & one \\
+    Reprocessing & rerun the batch layer & replay the log into a new job \\
+    \rowcolor{structure.fg!8}
+    Results & fast estimate now, exact later & one answer, updated per event \\
+    Cost to run & two systems & one system + long log retention \\
+    % Revealed on click 2. No row color here: \rowcolor cannot follow \pause.
+    \uncover<2->{\color{structure.fg}Best for} &
+      \uncover<2->{\textbullet~ML training on years of history\newline
+      \textbullet~exact recomputation for audits\newline
+      \textbullet~an existing batch stack to reuse} &
+      \uncover<2->{\textbullet~real-time decisions and alerts\newline
+      \textbullet~event-driven apps\newline
+      \textbullet~logic that changes often} \\
+    \arrayrulecolor{structure.fg}\specialrule{0.8pt}{0pt}{0pt}
+  \end{tabular}
+  \par\medskip
+  \onslide<3->{\textcolor{green!50!black}{\textbf{Our running example is Kappa}}:
+    card taps $\to$ Kafka log $\to$ one Flink job $\to$ approve / decline.}
+  \note{1:30. Walk the rows: Lambda runs two engines and two copies of the logic; Kappa
+    runs one. Reprocessing in Lambda reruns the batch layer; in Kappa you replay the log.
+    Lambda gives a fast estimate now and the exact number later; Kappa gives one answer that
+    updates with every event. Click: so Lambda still fits heavy recomputation over years of
+    history, such as training a large model, or exact reports for audits, especially with a
+    batch stack already in place. Kappa fits real-time decisions and alerts, event-driven
+    apps, and logic that changes often. Click: our running example is Kappa. Hand over:
+    inside that Flink box, time gets tricky. Tâm?}
 \end{frame}
 
 \begin{frame}{References (Part A)}
