@@ -75,7 +75,7 @@ SELECT table, num_messages_read, exceptions.text[-1] FROM system.kafka_consumers
    panels move.
 4. `make demo`: the impossible-travel pair (New York, then Los Angeles 10 minutes later).
    The second transaction shows an `IMPOSSIBLE_TRAVEL` alert in **Latest 20 alerts** and
-   gets a `review` decision.
+   gets a `review` decision, or `decline` if the model score alone is 0.65 or higher.
 5. Fault tolerance: start `make replay RATE=50`, then run `docker compose kill taskmanager`.
    The TaskManager restarts by itself (`restart: unless-stopped`) and the job restores from
    its checkpoint. The decision count still reaches every transaction.
