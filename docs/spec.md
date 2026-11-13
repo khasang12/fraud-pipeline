@@ -25,6 +25,7 @@ Out of scope (owned by others, the skeleton leaves a stub or a hook):
 - Real detectors: velocity, impossible travel, Bloom blacklist (B).
 - Gateway simulator (B).
 - River model and label learning (C). The skeleton routes labels to a stub `learn()`.
+  River was later replaced by a stdlib logistic regression; see D16.
 - Experiment harness (A); E3 scoring script and report figures (C).
 
 Done when: from a clean clone, `make up` brings every service to healthy, `make smoke`
@@ -192,6 +193,7 @@ KafkaSource(labels.v1) ------parse--> Label ----------+
   without Flink. `FraudFunction` owns the Flink `ValueState`/`ListState` and passes plain
   Python values in and out. Stubs: velocity, impossible_travel and blacklist always return
   no hit, and the model scores 0.0. `decide()` returns `approve` with `reasons=[]`.
+  The real rules and thresholds replaced these stubs; see D17, D19 and D20.
 - State TTL 24 h on every descriptor.
 - Checkpoint every 10 s, at-least-once sinks, checkpoints at `file:///flink-checkpoints`.
   Restart strategy: fixed delay, 10 attempts, 5 s.

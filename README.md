@@ -5,23 +5,14 @@ Kafka into a PyFlink job that decides `approve`, `review` or `decline` for each 
 decisions go back to Kafka, and everything lands in ClickHouse for a live Grafana
 dashboard.
 
-```mermaid
-flowchart LR
-    gen[generator: Sparkov replay] -->|transactions.v1| kafka[(Kafka)]
-    gen -->|labels.v1, 7 days later| kafka
-    kafka --> flink[Flink job: rules + model]
-    flink -->|decisions.v1| kafka
-    flink -->|alerts.v1| kafka
-    flink -->|dlq.v1| kafka
-    kafka --> ch[(ClickHouse)]
-    ch --> grafana[Grafana dashboard]
-```
+![Architecture: generator and gateway write to Kafka; the Flink job decides per card and writes decisions back; ClickHouse ingests every topic for Grafana](docs/figures/architecture.svg)
 
 - **Decision path**, under 200 ms: `transactions.v1`, then Flink, then `decisions.v1`.
 - **Analytics path**, about 1 s: ClickHouse Kafka engines, then tables, then Grafana.
 
 Measured on one laptop (E1): about 3.2k decisions/s per TaskManager, at least 7.2k with
-three TaskManagers. See [docs/experiments.md](docs/experiments.md).
+three TaskManagers. E2: the 200 ms target holds up to 1,000 events/s. E3: model PR-AUC
+0.216, ROC-AUC 0.825. See [docs/experiments.md](docs/experiments.md).
 
 ## Quick start
 
@@ -49,8 +40,9 @@ For real runs, download `fraudTrain.csv` from Kaggle (`kartik2112/fraud-detectio
 | Doc | Read it for |
 |---|---|
 | [RUNBOOK.md](RUNBOOK.md) | Start, stop, health checks, demo script, fixes, running experiments |
-| [docs/experiments.md](docs/experiments.md) | How E1–E4 are run and reproduced; results come from the full runs |
+| [docs/experiments.md](docs/experiments.md) | How E1–E4 are run and reproduced, with results |
 | [docs/development.md](docs/development.md) | Component architecture, detectors, online model, workflow |
 | [docs/team-plan.md](docs/team-plan.md) | Owners, schedule, milestones |
 | [docs/spec.md](docs/spec.md) | Implementation spec and deviations from the team spec |
+| [reports/seminar/](reports/seminar/) | Seminar slides (LaTeX); see its README |
 | [Technical spec](https://claude.ai/artifact/CED5taqjZNcZ6sRxnwuPFu) · [Project plan](https://claude.ai/artifact/AaXRhT6GCYWJ7PdAyr7DUf) | Team documents |

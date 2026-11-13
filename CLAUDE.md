@@ -41,7 +41,7 @@ in `flink-job/job/detectors.py`, `decision.py`, gateway; C (Le Duc Phuong) = mod
 
 - PyFlink must run with `python.execution-mode: thread`. Process mode added 1–5 s of
   latency.
-- Thread mode deadlocks on pybind11 extensions (e.g. `scipy.spatial`, pulled in by River).
+- Thread mode deadlocks on pybind11 extensions (e.g. `scipy.spatial`, which River pulled in before it was removed, spec D16).
   The job sits in INITIALIZING with no error. Keep the Flink job's Python deps pure Python
   or plain C extensions, and use `py-spy dump` inside the TaskManager to find a hang.
 - `flink-submit` must go through `/docker-entrypoint.sh`, or `FLINK_PROPERTIES` never reach

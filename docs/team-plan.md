@@ -1,6 +1,6 @@
 # Team plan: November 2026
 
-Updated 2026-11-02. Target: every deliverable done by **30 Nov**, submitted on **29 Nov**
+Updated 2026-11-13. Target: every deliverable done by **30 Nov**, submitted on **29 Nov**
 (course deadline 12 Dec). Living version with the Gantt chart:
 [project plan](https://claude.ai/artifact/AaXRhT6GCYWJ7PdAyr7DUf).
 
@@ -13,7 +13,7 @@ focus on detectors and the model.
 | Date | Milestone |
 |---|---|
 | 2 Nov | Starter kit ready (done): Compose stack, contracts, generator, ClickHouse, Grafana, Flink skeleton, CI, smoke test |
-| 13 Nov | Real detectors and model run end to end |
+| 13 Nov | Real detectors and model run end to end (done); E1-E4 complete (done) |
 | 20 Nov | Code freeze, tag `v1.0` |
 | 25 Nov | Report sections and mini-project slides drafted |
 | 27 Nov | All video segments recorded |

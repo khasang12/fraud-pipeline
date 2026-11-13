@@ -1,5 +1,7 @@
 # Member A Implementation Plan
 
+> Historical: member A's starter-kit plan, completed. Kept as a record, not updated.
+
 **Status 2026-11-02:** tasks 0–6 done and the TaskManager-kill check from task 7 passed. README,
 RUNBOOK and CLAUDE.md are written. Still open: push to GitHub (the user creates the repo), the
 first CI run, and the full Sparkov dataset run. The arm64 PyFlink spike passed: the image
