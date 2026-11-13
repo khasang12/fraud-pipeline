@@ -141,6 +141,51 @@ Findings:
 Raw data (git-ignored): `results/20261113T031408Z-e1-scale-tm1/`, `...032216Z-e1-scale-tm2/`
 and `...032828Z-e1-scale-tm3/`. Each `meta.json` records the overrides above.
 
+## E2 latency (2026-11-13)
+
+Setup: `make e2` at `b384f85` (`main` at `cd49280` plus the E2 tooling), `FLINK_PARALLELISM=1`
+with one TaskManager (3 CPUs), default limits from `.env`, blacklist off. Nothing else ran in
+the Docker VM. Three sweeps, each on a fresh stack (`make reset up`), of
+`RATES=250,500,1000,1500,2000,2500,3000 STEP=120` over `fraudTrain.csv`, each step
+continuing from the previous step's rows. The gateway sends 6,000 probes per step (50/s)
+and fails open after 200 ms. Output: `docs/figures/e2_summary.json`.
+
+Median of 3 repeats; decision p99 range in brackets. Burst seconds are the seconds in a
+step whose decision p99 exceeded 1 s, one count per repeat:
+
+| Rate/s | Input/s | Kept up | Decision p50 | p95 | p99 | Gateway p99 | Fail-open (of 6,000) | Visibility p50 | Burst s |
+|---|---|---|---|---|---|---|---|---|---|
+| 250 | 247 | 3/3 | 10 ms | 28 ms | 104 ms (50–1,218) | 91 ms | 11 | 274 ms | 12, 0, 0 |
+| 500 | 495 | 3/3 | 10 ms | 34 ms | 98 ms (41–585) | 116 ms | 30 | 276 ms | 5, 0, 0 |
+| 1,000 | 988 | 3/3 | 9 ms | 37 ms | 137 ms (106–1,400) | 122 ms | 20 | 274 ms | 6, 0, 0 |
+| 1,500 | 1,476 | 3/3 | 10 ms | 90 ms | 488 ms (134–3,768) | 503 ms | 194 | 276 ms | 15, 0, 0 |
+| 2,000 | 1,932 | 3/3 | 17 ms | 518 ms | 688 ms (283–3,673) | 696 ms | 1,434 | 285 ms | 34, 1, 0 |
+| 2,500 | 2,424 | 3/3 | 41 ms | 1,589 ms | 2,394 ms (441–10,337) | 2,401 ms | 1,644 | 277 ms | 91, 16, 0 |
+| 3,000 | 2,890 | 2/3 | 298 ms | 780 ms | 995 ms (821–32,822) | 1,014 ms | 4,169 | 280 ms | 2, 126, 8 |
+
+Findings:
+
+- **The 200 ms target holds up to 1,000 events/s.** Median p95 stays under 40 ms and
+  median p99 at 98–137 ms. At 1,500/s p95 is still 90 ms but p99 (488 ms) misses the
+  target.
+- **The knee is between 1,500 and 2,000 events/s.** With delayed labels the `fraud`
+  operator handles about twice the input rate, so 2,000/s is about 4,000 messages/s, above
+  the roughly 3,500/s capacity measured in #13. From 2,000/s p95 exceeds 500 ms and the
+  gateway fails open on 24% or more of probes.
+- **Tails come in bursts, not steadily.** Slow seconds cluster in runs of several seconds,
+  with no 10 s rhythm, so checkpoints are not the main cause. Repeat 1 had bursts from its
+  first step on and higher CPU in every container (TaskManager 113% against 87–90%, Kafka
+  100% against 78–79%), while repeats 2 and 3 had almost none below 2,500/s. The cause of
+  repeat 1's bursts was not found. This is why the table reports medians.
+- **Visibility latency is flat at about 275 ms** at every rate. That path (Kafka to a
+  queryable ClickHouse row) is set by ClickHouse's Kafka engine flush, not by load.
+- Above 2,000/s the numbers vary widely between repeats (3,000/s p99 ranged from 0.8 s to
+  33 s), so they show overload, not a stable operating point.
+
+An earlier set of 3 repeats ran while another Compose project (Kafka, Redis, LocalStack)
+was also running in the VM. Its tails were several times larger, with p99 at 1,000/s of
+554 ms, so it is not used here.
+
 ## E3 results
 
 Fresh stack (`make reset`, `make up`) at commit `cc7468a`, then all of fraudTrain
@@ -228,6 +273,9 @@ Impossible travel is limited by the data, since Sparkov has no real travel (spec
 ```bash
 # E3 summary from ClickHouse
 poetry run python harness/eval_accuracy.py --output-json docs/figures/e3_summary.json
+
+# E2 latency: 3 sweeps on fresh stacks (resets the stack) + docs/figures/e2_summary.json
+make e2
 
 # E4 alerts per rule and Bloom FPR, offline (no stack needed)
 make e4 DATA=data/raw/fraudTrain.csv

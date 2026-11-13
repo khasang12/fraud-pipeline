@@ -1,0 +1,604 @@
+{
+ "runs": [
+  "20261113T044755Z-e2-r1",
+  "20261113T050549Z-e2-r2",
+  "20261113T052331Z-e2-r3"
+ ],
+ "git": "b384f85",
+ "step_seconds": 120,
+ "data_file": "/data/raw/fraudTrain.csv",
+ "host": {
+  "os": "macOS-26.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "cpus": 11
+ },
+ "docker": {
+  "cpus": 11,
+  "mem_gib": 7.7
+ },
+ "limits": {
+  "FLINK_PARALLELISM": "1",
+  "TASK_SLOTS": "4",
+  "KAFKA_CPUS": "2",
+  "KAFKA_MEM": "1500m",
+  "JM_CPUS": "1",
+  "JM_MEM": "1200m",
+  "TM_CPUS": "3",
+  "TM_MEM": "2500m",
+  "CLICKHOUSE_CPUS": "2",
+  "CLICKHOUSE_MEM": "1500m",
+  "GRAFANA_CPUS": "1",
+  "GRAFANA_MEM": "768m",
+  "GENERATOR_CPUS": "1",
+  "GENERATOR_MEM": "384m"
+ },
+ "sla_ms": 200,
+ "burst_ms": 1000,
+ "share_within_sla": {
+  "20261113T044755Z-e2-r1": 0.5364,
+  "20261113T050549Z-e2-r2": 0.6196,
+  "20261113T052331Z-e2-r3": 0.7563
+ },
+ "steps": [
+  {
+   "target_rate": 250,
+   "runs": 3,
+   "kept_up_runs": 3,
+   "burst_seconds": [
+    12,
+    0,
+    0
+   ],
+   "decision_p50_ms": {
+    "median": 10.0,
+    "min": 10.0,
+    "max": 12.0
+   },
+   "decision_p95_ms": {
+    "median": 28.4,
+    "min": 18.0,
+    "max": 257.3
+   },
+   "decision_p99_ms": {
+    "median": 104.0,
+    "min": 50.0,
+    "max": 1217.5
+   },
+   "visibility_p50_ms": {
+    "median": 274.0,
+    "min": 268.0,
+    "max": 312.0
+   },
+   "visibility_p95_ms": {
+    "median": 509.0,
+    "min": 500.4,
+    "max": 956.0
+   },
+   "visibility_p99_ms": {
+    "median": 620.2,
+    "min": 549.2,
+    "max": 2105.6
+   },
+   "gateway_p50_ms": {
+    "median": 10.3,
+    "min": 10.2,
+    "max": 12.6
+   },
+   "gateway_p95_ms": {
+    "median": 32.5,
+    "min": 21.5,
+    "max": 824.0
+   },
+   "gateway_p99_ms": {
+    "median": 91.6,
+    "min": 61.4,
+    "max": 1337.0
+   },
+   "input_rate": {
+    "median": 247.0,
+    "min": 222.0,
+    "max": 248.0
+   },
+   "backlog_end": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "drain_s": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.4
+   },
+   "gateway_sent": {
+    "median": 6000.0,
+    "min": 6000.0,
+    "max": 6000.0
+   },
+   "gateway_fail_open": {
+    "median": 11.0,
+    "min": 4.0,
+    "max": 795.0
+   }
+  },
+  {
+   "target_rate": 500,
+   "runs": 3,
+   "kept_up_runs": 3,
+   "burst_seconds": [
+    5,
+    0,
+    0
+   ],
+   "decision_p50_ms": {
+    "median": 10.0,
+    "min": 10.0,
+    "max": 11.0
+   },
+   "decision_p95_ms": {
+    "median": 34.0,
+    "min": 17.0,
+    "max": 184.4
+   },
+   "decision_p99_ms": {
+    "median": 98.2,
+    "min": 41.0,
+    "max": 585.2
+   },
+   "visibility_p50_ms": {
+    "median": 276.0,
+    "min": 266.0,
+    "max": 296.0
+   },
+   "visibility_p95_ms": {
+    "median": 509.0,
+    "min": 503.0,
+    "max": 623.0
+   },
+   "visibility_p99_ms": {
+    "median": 681.6,
+    "min": 545.0,
+    "max": 1245.0
+   },
+   "gateway_p50_ms": {
+    "median": 10.2,
+    "min": 9.8,
+    "max": 11.8
+   },
+   "gateway_p95_ms": {
+    "median": 33.1,
+    "min": 21.1,
+    "max": 225.5
+   },
+   "gateway_p99_ms": {
+    "median": 116.8,
+    "min": 42.2,
+    "max": 574.9
+   },
+   "input_rate": {
+    "median": 495.0,
+    "min": 458.0,
+    "max": 497.0
+   },
+   "backlog_end": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "drain_s": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "gateway_sent": {
+    "median": 6000.0,
+    "min": 6000.0,
+    "max": 6000.0
+   },
+   "gateway_fail_open": {
+    "median": 30.0,
+    "min": 0.0,
+    "max": 385.0
+   }
+  },
+  {
+   "target_rate": 1000,
+   "runs": 3,
+   "kept_up_runs": 3,
+   "burst_seconds": [
+    6,
+    0,
+    0
+   ],
+   "decision_p50_ms": {
+    "median": 9.0,
+    "min": 9.0,
+    "max": 11.0
+   },
+   "decision_p95_ms": {
+    "median": 37.0,
+    "min": 30.4,
+    "max": 396.4
+   },
+   "decision_p99_ms": {
+    "median": 137.0,
+    "min": 106.1,
+    "max": 1400.0
+   },
+   "visibility_p50_ms": {
+    "median": 274.0,
+    "min": 273.0,
+    "max": 283.0
+   },
+   "visibility_p95_ms": {
+    "median": 505.0,
+    "min": 501.0,
+    "max": 536.0
+   },
+   "visibility_p99_ms": {
+    "median": 583.1,
+    "min": 532.1,
+    "max": 898.9
+   },
+   "gateway_p50_ms": {
+    "median": 10.0,
+    "min": 9.8,
+    "max": 12.3
+   },
+   "gateway_p95_ms": {
+    "median": 36.3,
+    "min": 29.2,
+    "max": 686.8
+   },
+   "gateway_p99_ms": {
+    "median": 122.7,
+    "min": 111.1,
+    "max": 1572.9
+   },
+   "input_rate": {
+    "median": 988.0,
+    "min": 943.0,
+    "max": 991.0
+   },
+   "backlog_end": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "drain_s": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "gateway_sent": {
+    "median": 6000.0,
+    "min": 6000.0,
+    "max": 6000.0
+   },
+   "gateway_fail_open": {
+    "median": 20.0,
+    "min": 18.0,
+    "max": 745.0
+   }
+  },
+  {
+   "target_rate": 1500,
+   "runs": 3,
+   "kept_up_runs": 3,
+   "burst_seconds": [
+    15,
+    0,
+    0
+   ],
+   "decision_p50_ms": {
+    "median": 10.0,
+    "min": 10.0,
+    "max": 12.0
+   },
+   "decision_p95_ms": {
+    "median": 90.0,
+    "min": 59.0,
+    "max": 927.3
+   },
+   "decision_p99_ms": {
+    "median": 488.2,
+    "min": 134.2,
+    "max": 3768.1
+   },
+   "visibility_p50_ms": {
+    "median": 276.0,
+    "min": 274.5,
+    "max": 287.0
+   },
+   "visibility_p95_ms": {
+    "median": 508.0,
+    "min": 504.0,
+    "max": 558.4
+   },
+   "visibility_p99_ms": {
+    "median": 738.2,
+    "min": 563.1,
+    "max": 1283.9
+   },
+   "gateway_p50_ms": {
+    "median": 10.2,
+    "min": 10.2,
+    "max": 11.8
+   },
+   "gateway_p95_ms": {
+    "median": 91.9,
+    "min": 53.5,
+    "max": 452.6
+   },
+   "gateway_p99_ms": {
+    "median": 503.7,
+    "min": 152.5,
+    "max": 859.0
+   },
+   "input_rate": {
+    "median": 1476.0,
+    "min": 1356.0,
+    "max": 1481.0
+   },
+   "backlog_end": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "drain_s": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "gateway_sent": {
+    "median": 6000.0,
+    "min": 5999.0,
+    "max": 6000.0
+   },
+   "gateway_fail_open": {
+    "median": 194.0,
+    "min": 35.0,
+    "max": 1034.0
+   }
+  },
+  {
+   "target_rate": 2000,
+   "runs": 3,
+   "kept_up_runs": 3,
+   "burst_seconds": [
+    34,
+    1,
+    0
+   ],
+   "decision_p50_ms": {
+    "median": 17.0,
+    "min": 10.0,
+    "max": 107.0
+   },
+   "decision_p95_ms": {
+    "median": 518.0,
+    "min": 144.0,
+    "max": 2963.9
+   },
+   "decision_p99_ms": {
+    "median": 688.0,
+    "min": 283.1,
+    "max": 3672.6
+   },
+   "visibility_p50_ms": {
+    "median": 285.0,
+    "min": 275.0,
+    "max": 288.5
+   },
+   "visibility_p95_ms": {
+    "median": 521.0,
+    "min": 508.0,
+    "max": 544.4
+   },
+   "visibility_p99_ms": {
+    "median": 681.1,
+    "min": 562.2,
+    "max": 793.2
+   },
+   "gateway_p50_ms": {
+    "median": 18.3,
+    "min": 10.9,
+    "max": 174.5
+   },
+   "gateway_p95_ms": {
+    "median": 520.8,
+    "min": 126.3,
+    "max": 3201.3
+   },
+   "gateway_p99_ms": {
+    "median": 696.7,
+    "min": 261.8,
+    "max": 3822.1
+   },
+   "input_rate": {
+    "median": 1932.0,
+    "min": 1861.0,
+    "max": 1962.0
+   },
+   "backlog_end": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "drain_s": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "gateway_sent": {
+    "median": 6000.0,
+    "min": 6000.0,
+    "max": 6000.0
+   },
+   "gateway_fail_open": {
+    "median": 1434.0,
+    "min": 142.0,
+    "max": 2904.0
+   }
+  },
+  {
+   "target_rate": 2500,
+   "runs": 3,
+   "kept_up_runs": 3,
+   "burst_seconds": [
+    91,
+    16,
+    0
+   ],
+   "decision_p50_ms": {
+    "median": 41.0,
+    "min": 19.0,
+    "max": 1253.0
+   },
+   "decision_p95_ms": {
+    "median": 1589.4,
+    "min": 337.0,
+    "max": 7270.4
+   },
+   "decision_p99_ms": {
+    "median": 2394.1,
+    "min": 441.0,
+    "max": 10337.4
+   },
+   "visibility_p50_ms": {
+    "median": 277.0,
+    "min": 272.0,
+    "max": 293.0
+   },
+   "visibility_p95_ms": {
+    "median": 512.0,
+    "min": 508.0,
+    "max": 577.0
+   },
+   "visibility_p99_ms": {
+    "median": 626.0,
+    "min": 553.0,
+    "max": 994.9
+   },
+   "gateway_p50_ms": {
+    "median": 29.3,
+    "min": 17.7,
+    "max": 1660.6
+   },
+   "gateway_p95_ms": {
+    "median": 1675.2,
+    "min": 334.8,
+    "max": 7444.2
+   },
+   "gateway_p99_ms": {
+    "median": 2401.7,
+    "min": 430.7,
+    "max": 10562.5
+   },
+   "input_rate": {
+    "median": 2424.0,
+    "min": 2266.0,
+    "max": 2431.0
+   },
+   "backlog_end": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "drain_s": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "gateway_sent": {
+    "median": 6000.0,
+    "min": 6000.0,
+    "max": 6000.0
+   },
+   "gateway_fail_open": {
+    "median": 1644.0,
+    "min": 1020.0,
+    "max": 5321.0
+   }
+  },
+  {
+   "target_rate": 3000,
+   "runs": 3,
+   "kept_up_runs": 2,
+   "burst_seconds": [
+    2,
+    126,
+    8
+   ],
+   "decision_p50_ms": {
+    "median": 298.0,
+    "min": 200.0,
+    "max": 8656.5
+   },
+   "decision_p95_ms": {
+    "median": 780.0,
+    "min": 626.9,
+    "max": 29465.3
+   },
+   "decision_p99_ms": {
+    "median": 995.1,
+    "min": 821.1,
+    "max": 32821.7
+   },
+   "visibility_p50_ms": {
+    "median": 280.0,
+    "min": 277.0,
+    "max": 310.0
+   },
+   "visibility_p95_ms": {
+    "median": 518.0,
+    "min": 517.4,
+    "max": 629.4
+   },
+   "visibility_p99_ms": {
+    "median": 667.0,
+    "min": 612.3,
+    "max": 1085.0
+   },
+   "gateway_p50_ms": {
+    "median": 295.3,
+    "min": 189.5,
+    "max": 6877.0
+   },
+   "gateway_p95_ms": {
+    "median": 779.3,
+    "min": 619.9,
+    "max": 19574.2
+   },
+   "gateway_p99_ms": {
+    "median": 1014.9,
+    "min": 850.5,
+    "max": 25753.7
+   },
+   "input_rate": {
+    "median": 2890.0,
+    "min": 2604.0,
+    "max": 2898.0
+   },
+   "backlog_end": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 60964.0
+   },
+   "drain_s": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 22.9
+   },
+   "gateway_sent": {
+    "median": 6000.0,
+    "min": 6000.0,
+    "max": 6000.0
+   },
+   "gateway_fail_open": {
+    "median": 4169.0,
+    "min": 2836.0,
+    "max": 5605.0
+   }
+  }
+ ]
+}
