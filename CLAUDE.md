@@ -52,3 +52,11 @@ in `flink-job/job/detectors.py`, `decision.py`, gateway; C (Le Duc Phuong) = mod
 - Grafana below about 768 MB gets OOM-killed by the ClickHouse plugin under a 1–2 s refresh.
 - Init SQL in `clickhouse/init/` runs only on an empty volume. To apply schema changes, run
   `make reset` or apply the DDL by hand.
+- One TaskManager is one Python interpreter with one GIL, so more `TASK_SLOTS` or
+  `FLINK_PARALLELISM` alone add no throughput. Add TaskManagers: `TM_REPLICAS=N
+  TASK_SLOTS=1 FLINK_PARALLELISM=N` (about 3.2k decisions/s each, see RUNBOOK).
+- Replaying rows the stack has already seen overwrites earlier decisions in ClickHouse
+  (per-card state is ahead, and `ReplacingMergeTree` keeps the later row). `make reset`
+  before re-running an experiment on the same data.
+- Two Claude sessions in one checkout collided twice: a commit landed on the wrong branch
+  and got pushed. Give each session its own `git worktree`.
