@@ -85,6 +85,58 @@ Raw data (git-ignored): `results/20261113T023505Z-e1-baseline-r1/`, `...024344Z-
 and `...025239Z-e1-baseline-r3/`, each with `steps.csv`, `backlog.csv`, `docker_stats.csv`
 and `meta.json`.
 
+### Scaling with TaskManagers (2026-11-13)
+
+One run per configuration on `b47103d` plus the `TM_REPLICAS` change, with the other
+Compose project stopped. Every TaskManager gets the same resources: `TM_MEM=1400m`,
+`TM_CPUS=2`, `TASK_SLOTS=1`, and `FLINK_PARALLELISM` equal to the number of TaskManagers. The
+VM has 11 CPUs and 7.65 GiB, which caps it at 3 TaskManagers. Sweep:
+`RATES=2500,5000,7500,10000 STEP=45`; gateway probes are 2,250 per step.
+
+```bash
+export TM_REPLICAS=2 FLINK_PARALLELISM=2 TASK_SLOTS=1 TM_MEM=1400m TM_CPUS=2
+make reset up
+make sweep LABEL=e1-scale-tm2 RATES=2500,5000,7500,10000 STEP=45
+```
+
+Sustained throughput is rows sent minus the backlog left when the replay stopped, divided by
+the replay time, taken from the steps where the job fell behind:
+
+| TaskManagers | Highest rate kept up | Sustained decisions/s | vs. 1 TM |
+|---|---|---|---|
+| 1 | none (fell behind even at 2.5k) | 3,046–3,425 | 1.0× |
+| 2 | 5,000 | 5,620–5,794 | about 1.8× |
+| 3 | 7,500 | at least 7,238 | at least 2.2× |
+
+Per step, 3 TaskManagers:
+
+| Target/s | Generator achieved/s | Kept up | Decision p50 | Decision p95 | Gateway fail-open |
+|---|---|---|---|---|---|
+| 2,500 | 2,093 | yes | 30 ms | 453 ms | 493 / 2,250 |
+| 5,000 | 3,705 | yes | 11 ms | 5.2 s | 259 / 2,250 |
+| 7,500 | 6,409 | yes | 630 ms | 4.3 s | 1,658 / 2,250 |
+| 10,000 | 7,772 | no | 3.2 s | 14.0 s | 2,042 / 2,250 |
+
+Findings:
+
+- **Throughput scales close to linearly with TaskManagers**, which confirms the single-GIL
+  limit: each TaskManager is its own Python interpreter. 3 TaskManagers reach at least
+  7.2k decisions/s, against about 3.2k for one.
+- **The 3-TaskManager figure is a lower bound.** At the 10k step the generator only achieved
+  7,772/s because it shares the VM's 11 CPUs with three TaskManagers, Kafka and ClickHouse. The
+  job processed 93% of what it received.
+- **Keeping up does not mean meeting the 200 ms target.** With 3 TaskManagers, p95 was 4–5 s
+  at 5k and 7.5k/s even though the backlog cleared. That is an E2 question.
+- **The 1-TaskManager run fell behind at 2.5k/s**, unlike the baseline (kept up in 2 of 3).
+  It had 2 CPUs and 1.4 GB instead of 3 CPUs and 2.5 GB, so the two sets of numbers are not
+  directly comparable.
+- **10k/s on one machine** would likely need 4 TaskManagers and more memory for the VM, or the
+  generator on a separate machine. These are single runs, and `main` has since changed
+  `decide()` (PR #19), which should not affect throughput.
+
+Raw data (git-ignored): `results/20261113T031408Z-e1-scale-tm1/`, `...032216Z-e1-scale-tm2/`
+and `...032828Z-e1-scale-tm3/`. Each `meta.json` records the overrides above.
+
 ## E3 results
 
 Fresh stack (`make reset`, `make up`) at commit `cc7468a`, then all of fraudTrain
