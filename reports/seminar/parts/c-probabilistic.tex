@@ -1,0 +1,63 @@
+% Part C (Le Duc Phuong): probabilistic data structures. Budget 8 min: 6 + 2 for Q&A.
+
+\partslide{Part C: Probabilistic data structures}{Le Duc Phuong}{6 min + Q\&A}
+
+\begin{frame}{Exact answers do not fit in memory}
+  \begin{itemize}
+    \item Unbounded streams, bounded memory: exact sets and counts grow without limit.
+    \item Trade a small, known error for fixed memory and constant-time updates.
+    \item \todo{the three questions: is it in the set? how many times? how many distinct?}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Bloom filter: is it in the set?}
+  \begin{itemize}
+    \item $m$ bits, $k$ hash functions; add sets $k$ bits, query checks $k$ bits.
+    \item No false negatives; false positive rate
+      $p \approx \left(1 - e^{-kn/m}\right)^k$.
+    \item \todo{figure: bit array with two items and one false positive}
+  \end{itemize}
+  \runningexample{Is this card on the blacklist? 1M cards at 1\% FPR fit in about 1.2\,MB.}
+\end{frame}
+
+\begin{frame}{Count-Min Sketch: how many times?}
+  \begin{itemize}
+    \item $d$ rows of $w$ counters, one hash per row; estimate is the row minimum.
+    \item Never underestimates; error at most $\varepsilon N$ with probability $1-\delta$.
+    \item \todo{figure: one update and one query}
+  \end{itemize}
+  \runningexample{Transactions per merchant in the last hour, without one counter per merchant.}
+\end{frame}
+
+\begin{frame}{HyperLogLog: how many distinct?}
+  \begin{itemize}
+    \item Hash each item; keep the longest run of leading zeros per register.
+    \item Standard error about $1.04/\sqrt{m}$ for $m$ registers.
+    \item \todo{figure: registers and the harmonic mean}
+  \end{itemize}
+  \runningexample{Distinct cards seen at one merchant today.}
+\end{frame}
+
+\begin{frame}{Summary}
+  \centering\small
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    & Question & Error & Memory \\
+    \midrule
+    Bloom filter & membership & false positives only & \todo{} \\
+    Count-Min Sketch & frequency & overestimates & \todo{} \\
+    HyperLogLog & cardinality & about $1.04/\sqrt{m}$ & \todo{} \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{References (Part C)}
+  \footnotesize
+  \begin{itemize}
+    \item \todo{Bloom, ``Space/time trade-offs in hash coding with allowable errors'', CACM, 1970.}
+    \item \todo{Cormode \& Muthukrishnan, ``An improved data stream summary: the count-min
+      sketch and its applications'', J. Algorithms, 2005.}
+    \item \todo{Flajolet et al., ``HyperLogLog: the analysis of a near-optimal cardinality
+      estimation algorithm'', AofA, 2007.}
+  \end{itemize}
+\end{frame}

@@ -1,0 +1,106 @@
+% Part A (Kha Sang): why streaming, Lambda vs. Kappa. Budget 8 min: 3 + 5.
+
+\partslide{Part A: Why streaming}{Kha Sang}{8 min}
+
+\subsection{Why streaming}
+
+\begin{frame}{Data that never stops}
+  \begin{itemize}
+    \item Bounded data: a file or table with an end. Unbounded data: events keep arriving.
+    \item Batch answers ``what happened yesterday''; streaming answers ``what is happening now''.
+    \item \todo{one picture: the same events as a table vs.\ as a timeline}
+  \end{itemize}
+  \note{About 1 min. Define bounded vs. unbounded before any system names.}
+\end{frame}
+
+\begin{frame}{The value of a decision decays with time}
+  \begin{itemize}
+    \item The same answer is worth less the later it arrives.
+    \item Velocity: events per second. Latency: time from event to decision.
+    \item \todo{chart: value of a decision vs.\ delay, from milliseconds to days}
+  \end{itemize}
+  \runningexample{Declining a stolen card at checkout stops the loss. Finding it in tomorrow's
+    batch report only explains it.}
+  \note{About 1 min.}
+\end{frame}
+
+\begin{frame}{Where streaming is used}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \begin{itemize}
+      \item Payments: fraud scoring
+      \item Ride hailing: pricing, ETA
+      \item Ads: bidding, budget pacing
+    \end{itemize}
+    \column{0.5\textwidth}
+    \begin{itemize}
+      \item Monitoring: alerts on metrics and logs
+      \item IoT: sensor anomalies
+      \item \todo{one example from a course lecture}
+    \end{itemize}
+  \end{columns}
+  \note{About 1 min. Other domains matter: the seminar is not about fraud.}
+\end{frame}
+
+\subsection{Lambda vs.\ Kappa}
+
+\begin{frame}{Lambda architecture}
+  \begin{center}
+    \input{figures/lambda}
+  \end{center}
+  \begin{itemize}
+    \item Batch layer recomputes accurate views; speed layer covers the gap with fast,
+      approximate ones; serving layer merges both.
+    \item Proposed by Nathan Marz \todo{cite: Marz \& Warren, \emph{Big Data}, 2015}.
+  \end{itemize}
+  \note{About 1.5 min.}
+\end{frame}
+
+\begin{frame}{The cost of two code paths}
+  \begin{itemize}
+    \item The same logic is written twice, for the batch engine and the stream engine.
+    \item The two paths drift apart, and results disagree.
+    \item \todo{real example of a Lambda system and why it moved away}
+  \end{itemize}
+  \note{About 1 min.}
+\end{frame}
+
+\begin{frame}{Kappa architecture}
+  \begin{center}
+    \input{figures/kappa}
+  \end{center}
+  \begin{itemize}
+    \item One stream engine and one replayable log. Reprocessing means replaying the log
+      through a new version of the job.
+    \item Proposed by Jay Kreps \todo{cite: ``Questioning the Lambda Architecture'', 2014}.
+  \end{itemize}
+  \note{About 1.5 min.}
+\end{frame}
+
+\begin{frame}{Lambda or Kappa?}
+  \centering\small
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    & Lambda & Kappa \\
+    \midrule
+    Code paths & two (batch + stream) & one \\
+    Reprocessing & rerun the batch layer & replay the log \\
+    Needs & batch and stream engines & a long-retention log \\
+    Fits when & \todo{} & \todo{} \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \runningexample{A Kappa design: transactions go into Kafka, one Flink job decides, and
+    reprocessing is a replay of the topic. Part B looks inside that job.}
+  \note{About 1 min. Hand over to Part B.}
+\end{frame}
+
+\begin{frame}{References (Part A)}
+  \footnotesize
+  \begin{itemize}
+    \item \todo{Marz \& Warren, \emph{Big Data: Principles and best practices of scalable
+      realtime data systems}, Manning, 2015.}
+    \item \todo{Kreps, ``Questioning the Lambda Architecture'', O'Reilly Radar, 2014.}
+    \item \todo{Akidau et al., ``The Dataflow Model'', VLDB, 2015.}
+  \end{itemize}
+\end{frame}
