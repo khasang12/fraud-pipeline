@@ -31,6 +31,7 @@ make replay DATA_FILE=/data/raw/fraudTrain.csv RATE=1000   # full dataset, see b
 make demo                      # scripted impossible-travel pair (NY, then LA 10 min later)
 make gateway DURATION=60       # 50 probes/s, wait 200 ms per decision, fail open; logs p50/p95/p99
 make sweep LABEL=e1            # load sweep into results/, see "Before an experiment"
+make sweep LABEL=x RATES=1000,5000 STEP=60 DRY=1   # print the plan (rows per step), no Docker
 ```
 
 Full dataset: download `fraudTrain.csv` from Kaggle (`kartik2112/fraud-detection`) into
@@ -93,27 +94,44 @@ SELECT table, num_messages_read, exceptions.text[-1] FROM system.kafka_consumers
 | Host client can't reach Kafka | client resolved `localhost` to IPv6 | use `127.0.0.1:9094` |
 | Job missing after `docker compose up` recreated the JobManager | no JobManager HA; the job lives in JM memory | `make up` resubmits; it resumes from committed Kafka offsets, but keyed state starts empty |
 | First `make up` slow on a Mac | PyFlink compiles from source on arm64 | one time, about 7 min; later builds use the cache |
+| Job falls behind above about 3k events/s; extra `TASK_SLOTS` or `FLINK_PARALLELISM` don't help | in thread mode one TaskManager is one Python interpreter with one GIL | add TaskManagers: `TM_REPLICAS=3 TASK_SLOTS=1 FLINK_PARALLELISM=3`, see "Before an experiment" |
+| Job hangs in INITIALIZING with no error | a Python dependency with a pybind11 extension (e.g. scipy) deadlocks in thread mode | keep the job's Python deps pure Python; find the frame with `py-spy dump` in the TaskManager |
+| After replaying the same rows twice, earlier `decline`s turn into `approve` | per-card state is already ahead, and ClickHouse keeps the later decision | `make reset` before replaying rows the stack has already seen |
 
 Logs: `make logs SERVICE=taskmanager` (Python errors show up in TaskManager logs). The
 generator logs one JSON line every 5 s.
 
 ## Before an experiment (E1–E4)
 
-1. `make reset && make up` so state, offsets and tables start empty.
-2. Raise the limits in `.env` if Docker has more memory (`TM_MEM`, `TM_CPUS`,
-   `FLINK_PARALLELISM`, `TASK_SLOTS`), then `make up`.
-3. Put `fraudTrain.csv` in `data/raw/`. Without it the harness falls back to the 1,000-row
+1. Stop other Docker projects: they share the Docker VM's CPUs and skew timing.
+2. `make reset && make up` so state, offsets and tables start empty.
+3. To scale the job, add TaskManagers, not slots: each TaskManager is its own Python
+   interpreter. With Docker's default 8 GB, three fit:
+
+   ```sh
+   export TM_REPLICAS=3 FLINK_PARALLELISM=3 TASK_SLOTS=1 TM_MEM=1400m TM_CPUS=2
+   make reset up
+   ```
+
+   Shell variables override `.env`, and the sweep records them in `meta.json`. Measured:
+   about 3.2k decisions/s with one TaskManager, at least 7.2k with three
+   ([experiments](docs/experiments.md)).
+4. Put `fraudTrain.csv` in `data/raw/`. Without it the harness falls back to the 1,000-row
    sample and every step ends early.
-4. Run `make sweep LABEL=<name>` (defaults: 1k, 2.5k, 5k, 10k, 15k events/s, 2 min each).
-   Override with `RATES=1000,5000 STEP=300`. Use a label per configuration, such as
-   `e4-bloom-on` and `e4-bloom-off`.
-5. Results go to `results/<UTC time>-<label>/`:
-   - `meta.json`: machine, Docker resources, `.env` limits (no secrets), git version.
+5. Run `make sweep LABEL=<name>`. Each step continues from the previous step's rows, so
+   no event is replayed. fraudTrain has 1.3M rows, which is less than the defaults need
+   (1k to 15k events/s, 2 min each), so check the plan first with `DRY=1` and override,
+   for example `RATES=1000,2500,5000,10000 STEP=60`. `DATA=data/raw/<file>.csv` picks
+   another file under `data/`. Use a label per configuration, such as `e4-bloom-on` and
+   `e4-bloom-off`.
+6. Results go to `results/<UTC time>-<label>/`:
+   - `meta.json`: machine, Docker resources, limits from `.env` plus shell overrides (no
+     secrets), git version.
    - `steps.csv`: one row per rate: input rate, backlog when the replay stopped,
      `kept_up`, drain time, decision and visibility latency p50/p95/p99 from ClickHouse,
      gateway round trip p50/p95/p99 and fail-open count.
    - `backlog.csv`: transactions without a decision yet, every 5 s.
    - `docker_stats.csv`: CPU and memory per container, every 5 s.
-6. `kept_up` means less than one second of input was waiting when the step ended. For the
+7. `kept_up` means less than one second of input was waiting when the step ended. For the
    5-minute "sustained" claim in E1, run that rate alone with `STEP=300` and check that
    `backlog.csv` stays flat.

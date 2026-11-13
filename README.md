@@ -20,6 +20,9 @@ flowchart LR
 - **Decision path**, under 200 ms: `transactions.v1`, then Flink, then `decisions.v1`.
 - **Analytics path**, about 1 s: ClickHouse Kafka engines, then tables, then Grafana.
 
+Measured on one laptop (E1): about 3.2k decisions/s per TaskManager, at least 7.2k with
+three TaskManagers. See [docs/experiments.md](docs/experiments.md).
+
 ## Quick start
 
 Needs Docker Desktop with at least 8 GB of memory, `make`, Python 3.11,

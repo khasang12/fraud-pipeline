@@ -117,6 +117,10 @@ Per step, 3 TaskManagers:
 | 7,500 | 6,409 | yes | 630 ms | 4.3 s | 1,658 / 2,250 |
 | 10,000 | 7,772 | no | 3.2 s | 14.0 s | 2,042 / 2,250 |
 
+**Reported E1 result: at least 7,200 decisions/s with 3 TaskManagers** on one laptop
+(about 3,200 per TaskManager). The team chose this over a 4-TaskManager run, which needs more
+memory than the Docker VM has.
+
 Findings:
 
 - **Throughput scales close to linearly with TaskManagers**, which confirms the single-GIL
