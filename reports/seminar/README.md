@@ -32,4 +32,4 @@ make todo   # placeholders left per part
 - Figures: TikZ in `figures/` (see `lambda.tex`, `kappa.tex`) or images in `figures/`.
 - School logo: save it as `figures/logo.png` or `figures/logo.pdf`; it replaces the LOGO
   placeholder on every slide, with no code change.
-- Title page: fill the student IDs, supervisor (GVHD) and course code in `main.tex`.
+- Title page details (names, student IDs, GVHD, course code) are set in `main.tex`.
