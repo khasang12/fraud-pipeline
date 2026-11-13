@@ -3,46 +3,39 @@
 \documentclass[aspectratio=169,11pt]{beamer}
 \input{preamble}
 
-\title{Stream processing}
-\subtitle{How systems compute on data that never stops}
-\author{Group 12: Kha Sang, Nguyen Van Tam, Le Duc Phuong}
-\date{HK261 Advanced Topics \quad\textbullet\quad \today}
+\title[Stream Processing]{Stream Processing:\\How Systems Compute on Data That Never Stops}
+\subtitle{Seminar, New Trends in ICT (CO5179)}
+% Short form goes in the footer; one author per line on the title page.
+% The footer appends the short institute, so it is not repeated here.
+\author[K. Sang, V. Tâm, Đ. Phương]{%
+  Kha Sang \,--\, 2570128\\
+  Nguyễn Văn Tâm \,--\, 2570358\\
+  Lê Đức Phương \,--\, 2570480}
+\supervisor{GVHD: PGS.TS Thoại Nam}
+\institute[HCMUT]{%
+  \foreignlanguage{vietnamese}{Khoa Khoa học và Kỹ thuật máy tính}\\
+  \foreignlanguage{vietnamese}{Đại học quốc gia TPHCM}\\
+  \foreignlanguage{vietnamese}{Trường Đại học Bách khoa}}
+\date{\today}
 
 \begin{document}
 
-\maketitle
+\begin{frame}
+  \titlepage
+\end{frame}
 
-\begin{frame}{Agenda}
-  \begin{columns}[T]
-    \column{0.55\textwidth}
-    \begin{enumerate}
-      \item Why streaming
-      \item Lambda vs.\ Kappa
-      \item Time in streams
-      \item Windows, state, checkpoints
-      \item Engines compared
-      \item Probabilistic data structures
-      \item Q\&A
-    \end{enumerate}
-    \column{0.45\textwidth}
-    \small
-    \begin{tabular}{@{}llr@{}}
-      \textbf{A} & Kha Sang, 1--2 & 8 min \\
-      \textbf{B} & Nguyen Van Tam, 3--5 & 14 min \\
-      \textbf{C} & Le Duc Phuong, 6--7 & 8 min
-    \end{tabular}
-  \end{columns}
-  \vfill
-  \runningexample{One card transaction arrives every few milliseconds; we have about 200\,ms to
-    approve, review or decline it. We come back to this case in every part.}
+\begin{frame}{Overview}
+  \tableofcontents
 \end{frame}
 
 \input{parts/a-why-streaming}
 \input{parts/b-time-windows-state}
 \input{parts/c-probabilistic}
 
-\begin{frame}[standout]
-  Questions?
+\begin{frame}
+  \centering\vfill
+  {\usebeamercolor[fg]{title}\Huge Questions?\par}
+  \vfill
 \end{frame}
 
 \end{document}
