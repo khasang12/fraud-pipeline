@@ -1,0 +1,52 @@
+{
+  "total_samples": 1296675,
+  "fraud_samples": 7506,
+  "legit_samples": 1289169,
+  "fraud_rate": 0.0058,
+  "metrics_flagged": {
+    "tp": 2909,
+    "fp": 26485,
+    "tn": 1262684,
+    "fn": 4597,
+    "precision": 0.099,
+    "recall": 0.3876,
+    "f1": 0.1577,
+    "accuracy": 0.976,
+    "fpr": 0.0205
+  },
+  "metrics_declined_only": {
+    "tp": 280,
+    "fp": 216,
+    "tn": 1288953,
+    "fn": 7226,
+    "precision": 0.5645,
+    "recall": 0.0373,
+    "f1": 0.07,
+    "accuracy": 0.9943,
+    "fpr": 0.0002
+  },
+  "metrics_rules_only": {
+    "tp": 341,
+    "fp": 20248,
+    "tn": 1268921,
+    "fn": 7165,
+    "precision": 0.0166,
+    "recall": 0.0454,
+    "f1": 0.0243,
+    "accuracy": 0.9789,
+    "fpr": 0.0157
+  },
+  "metrics_model_only": {
+    "tp": 2674,
+    "fp": 6286,
+    "tn": 1282883,
+    "fn": 4832,
+    "precision": 0.2984,
+    "recall": 0.3562,
+    "f1": 0.3248,
+    "accuracy": 0.9914,
+    "fpr": 0.0049
+  },
+  "pr_auc": 0.2156,
+  "roc_auc": 0.8253
+}
