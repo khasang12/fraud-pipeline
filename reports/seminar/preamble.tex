@@ -1,10 +1,11 @@
 % Shared look and helpers. Change the theme here, not in the part files.
-% sectionpage=none: \partslide draws the part title slide instead.
-\usetheme[progressbar=frametitle, numbering=fraction, sectionpage=none]{metropolis}
-\usepackage[sfdefault]{FiraSans}
-\usepackage[T1]{fontenc}
+% HCMUT style: Boadilla (blue titles, infolines footer), school logo top right.
+\usetheme{Boadilla}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese, english]{babel}
 \usepackage{booktabs}
 \usepackage{amsmath}
+\usepackage{graphicx}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta, positioning, fit, calc}
 
@@ -13,6 +14,40 @@
     align=center, font=\small},
   flow/.style={-{Stealth[length=2mm]}, thick},
 }
+
+% School logo, top right of every slide. Drop the real file at figures/logo.png (or .pdf);
+% until then a placeholder box is drawn.
+\newcommand{\schoollogo}{%
+  \IfFileExists{figures/logo.pdf}{\includegraphics[height=1.1cm]{figures/logo.pdf}}{%
+  \IfFileExists{figures/logo.png}{\includegraphics[height=1.1cm]{figures/logo.png}}{%
+    \tikz\node[draw=structure.fg, thick, text=structure.fg, minimum width=1.1cm,
+      minimum height=1.1cm, font=\tiny\bfseries] {LOGO};}}}
+\setbeamertemplate{background}{%
+  \begin{tikzpicture}
+    \useasboundingbox (0,0) rectangle (\paperwidth,\paperheight);
+    \node[anchor=north east, inner sep=0pt] at (\paperwidth-3mm,\paperheight-2.5mm) {\schoollogo};
+  \end{tikzpicture}}
+
+% Title page: title and subtitle in blue, one author per line, supervisor, institute, date.
+\setbeamertemplate{title page}{%
+  \vskip1.5em
+  \centering
+  {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}
+  \vskip0.3em
+  {\usebeamerfont{subtitle}\usebeamercolor[fg]{title}\insertsubtitle\par}
+  \vskip2em
+  {\large\insertauthor\par}
+  \vskip1.2em
+  {\small\bfseries\insertsupervisor\par}
+  \vskip0.8em
+  {\small\insertinstitute\par}
+  \vskip1.5em
+  {\large\insertdate\par}}
+\newcommand{\insertsupervisor}{}
+\newcommand{\supervisor}[1]{\renewcommand{\insertsupervisor}{#1}}
+
+\setbeamertemplate{section in toc}[ball]
+\setbeamertemplate{subsection in toc}{\leavevmode\leftskip=2.5em\inserttocsubsection\par}
 
 % The fraud case is a running example only: the seminar teaches the concepts.
 \newcommand{\runningexample}[1]{%
@@ -24,9 +59,9 @@
 % Part title slide: name, owner and time budget.
 \newcommand{\partslide}[3]{%
   \section{#1}
-  \begin{frame}[plain]
+  \begin{frame}
     \centering\vfill
-    {\Large\bfseries #1}\par\medskip
+    {\usebeamercolor[fg]{title}\Large #1\par}\medskip
     {\normalsize #2 \quad$\cdot$\quad #3}
     \vfill
   \end{frame}}

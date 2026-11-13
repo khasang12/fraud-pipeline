@@ -1,7 +1,8 @@
 # Seminar slides
 
 **Stream processing: how systems compute on data that never stops.** 30 minutes in class,
-then recorded as one video. Beamer, metropolis theme.
+then recorded as one video. Subject: New Trends in ICT. Beamer, Boadilla theme (HCMUT style:
+blue titles, three-part footer, school logo top right).
 
 | Part | Owner | File | Content | Time |
 |---|---|---|---|---|
@@ -15,7 +16,7 @@ macros live in `preamble.tex`; title, agenda and closing slide in `main.tex`.
 ## Build
 
 ```sh
-make        # main.pdf (latexmk + pdflatex; needs a TeX Live with metropolis and FiraSans)
+make        # main.pdf (latexmk + pdflatex; needs TeX Live with vntex for Vietnamese)
 make watch  # rebuild on save
 make todo   # placeholders left per part
 ```
@@ -29,3 +30,6 @@ make todo   # placeholders left per part
   before recording.
 - Speaker notes go in `\note{...}`; keep a rough timing per slide there.
 - Figures: TikZ in `figures/` (see `lambda.tex`, `kappa.tex`) or images in `figures/`.
+- School logo: save it as `figures/logo.png` or `figures/logo.pdf`; it replaces the LOGO
+  placeholder on every slide, with no code change.
+- Title page: fill the student IDs, supervisor (GVHD) and course code in `main.tex`.
