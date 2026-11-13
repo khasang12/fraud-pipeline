@@ -1,0 +1,45 @@
+% Part B (Nguyễn Văn Tâm): rules, decide(), E2, E4. Budget 6 min.
+
+\partslide{Part B: Rules and latency}{Nguyễn Văn Tâm}{6 min}
+
+\begin{frame}{Rules per card}
+  \begin{itemize}
+    \item \todo{Velocity: more than 4 transactions in 1 h (D17, flink-job/job/detectors.py).}
+    \item \todo{Impossible travel: faster than 900 km/h between two transactions; sends
+      to review, not decline (D17).}
+    \item \todo{Bloom blacklist, off by default (D15, D20).}
+    \item \todo{Why the team-doc thresholds were tuned: offline replay of fraudTrain (D17).}
+  \end{itemize}
+  \note{1:30. Detectors are pure functions of (txn, state); keyed state per card.}
+\end{frame}
+
+\begin{frame}{decide(): from signals to a decision}
+  \begin{itemize}
+    \item \todo{Score >= 0.65 declines; score >= 0.10 or any rule alert reviews; else
+      approve (D19, D20, flink-job/job/decision.py).}
+    \item \todo{Small diagram or table of the three outcomes.}
+    \item \todo{Thresholds tuned with harness/tune\_thresholds.py (D19).}
+  \end{itemize}
+  \note{1:00. Keep it to the rule; the accuracy trade-off belongs to Part C.}
+\end{frame}
+
+\begin{frame}{E2: Latency}
+  \centering
+  \includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{fig_e2_latency.png}
+  \par\smallskip
+  \todo{200 ms target holds up to 1,000 events/s (experiments.md E2, e2\_summary.json).}
+  \note{2:00. Explain p50/p95/p99 and the gateway fail-open count.
+    \todo{Knee between 1,500 and 2,000 events/s; tails come in bursts; visibility latency
+    flat at about 275 ms (docs/experiments.md E2).}}
+\end{frame}
+
+\begin{frame}{E4: Rules and Bloom filter}
+  \centering
+  \includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{fig_e4_rules_bloom.png}
+  \par\smallskip
+  \todo{Bloom FPR 0.99\% at 1M entries, matches the 1\% design (experiments.md E4).}
+  \note{1:30. The filter works; the data has no report date, so the blacklist cannot
+    carry signal here.
+    \todo{Blacklist precision stays near the 0.58\% base rate on a replay (issue \#15,
+    D20, docs/figures/e4\_summary.json).}}
+\end{frame}

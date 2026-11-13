@@ -1,0 +1,62 @@
+% Mini-project talk: real-time fraud detection with a Kappa architecture.
+% 20 minutes, recorded as one video; each member records their own part.
+% Build with `make` (latexmk + pdflatex).
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{../seminar-slides/preamble}
+\graphicspath{{figures/}{../seminar-slides/figures/}{../../docs/figures/}{../miniproject-report/images/}}
+% The seminar's \schoollogo checks figures/logo.png relative to this folder; point it at
+% the seminar's copy instead of duplicating the file.
+\renewcommand{\schoollogo}{\includegraphics[height=1.1cm]{logo.png}}
+
+\title[Real-Time Fraud Detection]{Real-Time Fraud Detection\\with a Kappa Architecture}
+\subtitle{Mini-project, \foreignlanguage{vietnamese}{Những xu hướng mới trong lĩnh vực
+  công nghệ thông tin} (CO5179)}
+\author[K. Sang, V. Tâm, Đ. Phương]{%
+  Kha Sang \,--\, 2570128\\
+  Nguyễn Văn Tâm \,--\, 2570358\\
+  Lê Đức Phương \,--\, 2570480}
+\supervisor{GVHD: PGS.TS Thoại Nam}
+\institute[HCMUT]{%
+  \foreignlanguage{vietnamese}{Khoa Khoa học và Kỹ thuật máy tính}\\
+  \foreignlanguage{vietnamese}{Đại học quốc gia TPHCM}\\
+  \foreignlanguage{vietnamese}{Trường Đại học Bách khoa}}
+\date{\today}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+  \note{0:00. Title stays on screen while A introduces the team (start of A's pass, counted in Part A).}
+\end{frame}
+
+\begin{frame}{Overview}
+  \tableofcontents
+  \note{0:00. Shown briefly by A; counted in Part A's first frame.}
+\end{frame}
+
+\input{parts/a-system}
+\input{parts/b-rules}
+\input{parts/c-model}
+
+\section{Conclusion}
+
+\begin{frame}{What we built}
+  \begin{itemize}
+    \item \todo{One line: Kappa pipeline on one laptop, Kafka as the single log, PyFlink
+      decides per card, ClickHouse + Grafana for analytics (README.md).}
+    \item \todo{Key numbers vs.\ goals, a small table: throughput (E1), p95 latency (E2),
+      PR-AUC / ROC-AUC (E3). Numbers from README.md and docs/experiments.md only.}
+    \item \todo{Two or three lessons: GIL per TaskManager (D8, D18); synthetic data limits
+      the rules (D17, D20); the model does most of the work (E3).}
+  \end{itemize}
+  \note{1:00 total with the next frame. Presented by C (Lê Đức Phương), who speaks last.}
+\end{frame}
+
+\begin{frame}
+  \centering\vfill
+  {\usebeamercolor[fg]{title}\Huge Questions?\par}
+  \vfill
+  \note{Included in the 1:00 closing. Presented by C (Lê Đức Phương), who speaks last.}
+\end{frame}
+
+\end{document}

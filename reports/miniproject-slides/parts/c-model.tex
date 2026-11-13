@@ -1,0 +1,44 @@
+% Part C (Lê Đức Phương): online model, E3, ablation, limits. Budget 6 min.
+
+\partslide{Part C: Model and accuracy}{Lê Đức Phương}{6 min}
+
+\begin{frame}{Online model}
+  \begin{itemize}
+    \item \todo{Logistic regression with SGD, standard library only: running scaling,
+      one-hot strings, L2 (D16, flink-job/job/model.py).}
+    \item \todo{Learns from labels that arrive 7 days late in event time (D2).}
+    \item \todo{Why River was dropped: pybind11 import deadlocks thread mode (D16,
+      CLAUDE.md gotchas).}
+  \end{itemize}
+  \note{1:30. Score is computed before the label exists; learning happens later.}
+\end{frame}
+
+\begin{frame}{E3: Accuracy}
+  \centering
+  \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{fig_e3_confusion_matrix.png}
+  \par\smallskip
+  \todo{Model PR-AUC and ROC-AUC (docs/experiments.md E3, docs/figures/e3\_summary.json).}
+  \note{1:30. Base rate is 0.58\% fraud; explain why PR-AUC, not accuracy.
+    \todo{Precision and recall of the combined policy, review or decline, and decline
+    only (docs/experiments.md E3 table).}}
+\end{frame}
+
+\begin{frame}{Ablation: rules vs.\ model}
+  \centering
+  \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{fig_e3_ablation.png}
+  \par\smallskip
+  \todo{Rules only vs.\ model only vs.\ combined (docs/experiments.md E3 table).}
+  \note{1:30. The model does most of the work.
+    \todo{Rules add a little recall but many false positives, nearly all from impossible
+    travel (docs/experiments.md E3, rule policy table).}}
+\end{frame}
+
+\begin{frame}{Limits and threats to validity}
+  \begin{itemize}
+    \item \todo{Sparkov is synthetic: merchant coordinates are not real travel (D17).}
+    \item \todo{Model lives in a module global; it resets on TaskManager restart (D14).}
+    \item \todo{Single laptop, single runs for scaling; numbers are lower bounds (E1).}
+    \item \todo{Per-transaction features only, no per-card history (E3).}
+  \end{itemize}
+  \note{1:30. Be honest about what the numbers do and do not show.}
+\end{frame}
