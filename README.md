@@ -21,7 +21,8 @@ flowchart LR
 - **Analytics path**, about 1 s: ClickHouse Kafka engines, then tables, then Grafana.
 
 Measured on one laptop (E1): about 3.2k decisions/s per TaskManager, at least 7.2k with
-three TaskManagers. See [docs/experiments.md](docs/experiments.md).
+three TaskManagers. E2: the 200 ms target holds up to 1,000 events/s. E3: model PR-AUC
+0.216, ROC-AUC 0.825. See [docs/experiments.md](docs/experiments.md).
 
 ## Quick start
 
@@ -49,8 +50,9 @@ For real runs, download `fraudTrain.csv` from Kaggle (`kartik2112/fraud-detectio
 | Doc | Read it for |
 |---|---|
 | [RUNBOOK.md](RUNBOOK.md) | Start, stop, health checks, demo script, fixes, running experiments |
-| [docs/experiments.md](docs/experiments.md) | How E1–E4 are run and reproduced; results come from the full runs |
+| [docs/experiments.md](docs/experiments.md) | How E1–E4 are run and reproduced, with results |
 | [docs/development.md](docs/development.md) | Component architecture, detectors, online model, workflow |
 | [docs/team-plan.md](docs/team-plan.md) | Owners, schedule, milestones |
 | [docs/spec.md](docs/spec.md) | Implementation spec and deviations from the team spec |
+| [reports/seminar/](reports/seminar/) | Seminar slides (LaTeX); see its README |
 | [Technical spec](https://claude.ai/artifact/CED5taqjZNcZ6sRxnwuPFu) · [Project plan](https://claude.ai/artifact/AaXRhT6GCYWJ7PdAyr7DUf) | Team documents |

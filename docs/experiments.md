@@ -12,7 +12,7 @@ small for accuracy metrics and far below the 10k events/s target.
 | E1: Throughput | A | Scaling and container footprint under load | Events/s, CPU %, memory MiB | `make sweep` (load sweep + `docker stats`) |
 | E2: Latency | B | Decision latency against the 200 ms target | p50, p95, p99 (ms) | ClickHouse `decision_latency` view + `make gateway` round trip |
 | E3: Accuracy | C | Model + rules against 7-day delayed labels, plus rules-only and model-only ablation | Precision, recall, F1, PR-AUC, ROC-AUC, confusion matrix | `make eval-e3` (joins ClickHouse `decisions` and `labels`) |
-| E4: Rules and Bloom filter | B | Detector alert rates, Bloom filter FPR | Alerts per rule, FPR | Full replay with `BLACKLIST_FILE` loaded |
+| E4: Rules and Bloom filter | B | Detector alert rates, Bloom filter FPR | Alerts per rule, FPR | `make e4 DATA=data/raw/fraudTrain.csv` (offline, builds its own blacklist) |
 
 ## Known risks to check during the full runs
 
@@ -22,10 +22,9 @@ small for accuracy metrics and far below the 10k events/s target.
   alert at 1.1% precision, so the rule only sends to review (spec D17).
 - The model is not in Flink state (spec D14). A TaskManager restart during an E3 run
   resets it, so restart the run instead.
-- `blacklist` needs a file of hashed `card_id`s (spec D15); without one E4 has no hits.
-- Do not load `data/blacklist.txt` during an E3 run. A blacklisted card is flagged on every
-  transaction, legitimate ones included, and `BLACKLIST` hard-declines: with half the fraud
-  cards listed, 38% of fraudTrain rows are declined.
+- Keep `BLACKLIST_FILE` unset during E1-E3 runs (the default, spec D20). A blacklisted card
+  is flagged on every transaction, legitimate ones included: with half the fraud cards
+  listed, 38.0% of fraudTrain rows alert and go to review.
 
 ## E1 baseline (2026-11-13)
 

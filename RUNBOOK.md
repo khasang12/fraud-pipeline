@@ -73,8 +73,9 @@ SELECT table, num_messages_read, exceptions.text[-1] FROM system.kafka_consumers
 2. Show the architecture (README diagram) and the five topics (`make topics`).
 3. `make replay RATE=50` for 20 s of traffic. The Grafana events/s, decisions and latency
    panels move.
-4. `make demo`: the impossible-travel pair. Once B's rule is in, it shows in **Latest 20
-   alerts**.
+4. `make demo`: the impossible-travel pair (New York, then Los Angeles 10 minutes later).
+   The second transaction shows an `IMPOSSIBLE_TRAVEL` alert in **Latest 20 alerts** and
+   gets a `review` decision.
 5. Fault tolerance: start `make replay RATE=50`, then run `docker compose kill taskmanager`.
    The TaskManager restarts by itself (`restart: unless-stopped`) and the job restores from
    its checkpoint. The decision count still reaches every transaction.
@@ -123,7 +124,8 @@ generator logs one JSON line every 5 s.
    (1k to 15k events/s, 2 min each), so check the plan first with `DRY=1` and override,
    for example `RATES=1000,2500,5000,10000 STEP=60`. `DATA=data/raw/<file>.csv` picks
    another file under `data/`. Use a label per configuration, such as `e4-bloom-on` and
-   `e4-bloom-off`.
+   `e4-bloom-off`. Bloom-on needs `BLACKLIST_FILE=/data/blacklist.txt` in `.env` and
+   `make blacklist`; the blacklist is off by default (spec D20).
 6. Results go to `results/<UTC time>-<label>/`:
    - `meta.json`: machine, Docker resources, limits from `.env` plus shell overrides (no
      secrets), git version.

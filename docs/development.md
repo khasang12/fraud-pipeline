@@ -15,7 +15,8 @@ For team members changing code. Start with the [README](../README.md), and see t
 
 The blacklist is read at operator start from `BLACKLIST_FILE` (one hashed `card_id` per
 line). It is unset by default, so the filter is empty and the `blacklist` rule never fires.
-Set `BLACKLIST_FILE=/data/blacklist.txt` in `.env` to turn it on (spec D20).
+To turn it on in a live run (E4), set `BLACKLIST_FILE=/data/blacklist.txt` in `.env` and
+run `make blacklist` (spec D20).
 
 Member A owns the gateway simulator (`gateway/gateway.py`, `make gateway`) and the
 experiment harness (`harness/sweep.py`, `make sweep`). B runs E2 and E4 with the harness,
@@ -69,14 +70,10 @@ tests/          unit, contract, integration (smoke)
 
 ## What has been measured
 
-On a MacBook (Apple Silicon, 11 CPU), Docker Desktop with 8 GB, `FLINK_PARALLELISM=1`, the
-1,000-row sample, stub detectors. These are single runs, not the E1/E2 experiments.
+Full results and setups are in [experiments.md](experiments.md). In short:
 
-| Check | Result |
-|---|---|
-| Decision latency at 200 events/s | p50 10 ms, p95 15 ms, p99 146 ms |
-| Visibility latency (send to queryable in ClickHouse) at 200/s | p50 ~290 ms, p95 ~700 ms to 1.5 s |
-| Generator, `RATE=0`, 1,000 rows | ~9,800 events/s (too short to call sustained) |
-| Kill the TaskManager mid-replay | job restored from its last checkpoint; all 1,000 decisions arrived, 312 duplicates collapsed in ClickHouse |
-
-Sustained 10k events/s (E1) and real-model latency are not measured yet.
+- E1: about 3,200 decisions/s per TaskManager, at least 7,200 with 3 TaskManagers.
+- E2: the 200 ms target holds up to 1,000 events/s (median p95 under 40 ms, p99 98-137 ms).
+- E3: model PR-AUC 0.216, ROC-AUC 0.825. Combined review or decline: precision 9.90%,
+  recall 38.76%.
+- E4: Bloom filter FPR 0.994% at 999,381 entries, against a 1% design target.
