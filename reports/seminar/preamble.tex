@@ -13,6 +13,13 @@
   box/.style={draw, rounded corners=2pt, minimum height=7mm, minimum width=18mm,
     align=center, font=\small},
   flow/.style={-{Stealth[length=2mm]}, thick},
+  % Click-by-click builds inside a figure. `visible on=<2->` hides an element until slide 2
+  % but keeps its space, so the diagram never jumps; `alt=<3->{red}{}` switches style.
+  invisible/.style={opacity=0, text opacity=0},
+  alt/.code args={<#1>#2#3}{\alt<#1>{\pgfkeysalso{#2}}{\pgfkeysalso{#3}}},
+  visible on/.style={alt={#1{}{invisible}}},
+  ok/.style={green!50!black},
+  bad/.style={red!75!black},
 }
 
 % School logo, top right of every slide. Drop the real file at figures/logo.png (or .pdf);

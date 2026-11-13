@@ -1,0 +1,18 @@
+% A batch has an end; a stream does not. Click 2 reveals the stream.
+\begin{tikzpicture}
+  % bounded: a table with a last row
+  \foreach \i in {0,...,4}
+    \draw[fill=structure.fg!\the\numexpr 6+4*\i\relax] (0,-\i*0.5) rectangle (3,-\i*0.5-0.5);
+  \draw[ultra thick] (-0.2,-2.5) -- (3.2,-2.5);
+  \node[font=\small\bfseries, above] at (1.5,0.1) {Bounded (batch)};
+  \node[font=\small, below] at (1.5,-2.6) {has a last row};
+  % unbounded: events on an arrow that never ends
+  \begin{scope}[shift={(5,-1.25)}, visible on=<2->]
+    \draw[thick, -{Stealth}] (0,0) -- (6.6,0);
+    \foreach \x in {0.3, 0.8, 1.0, 1.7, 2.1, 2.3, 3.0, 3.6, 3.8, 4.5, 5.0, 5.2}
+      \fill[structure.fg] (\x,0) circle (0.11);
+    \node[font=\Large, right] at (6.7,0) {$\cdots\ \infty$};
+    \node[font=\small\bfseries] at (3.2,1.35) {Unbounded (stream)};
+    \node[font=\small] at (3.2,-1.35) {events keep arriving};
+  \end{scope}
+\end{tikzpicture}

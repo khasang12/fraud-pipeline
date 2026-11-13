@@ -1,0 +1,27 @@
+% One stolen card on one timeline. Built in clicks: theft, charges, batch report, stream decline.
+% Times are illustrative.
+\begin{tikzpicture}[x=1cm, y=1cm]
+  % axis
+  \draw[thick, -{Stealth}] (0,0) -- (12.6,0);
+  % axis break: the night is skipped
+  \draw[thick] (8.6,-0.15) -- (8.8,0.15) (8.8,-0.15) -- (9.0,0.15);
+  \foreach \x/\t in {0/09:00, 2/09:30, 4/10:30, 6/12:00, 10.6/06:00\,+1d}
+    \node[font=\scriptsize, below] at (\x,-0.15) {\t};
+  % click 1: theft
+  \node[visible on=<1->, circle, fill=black, inner sep=2.5pt, label={[font=\small]above left:card stolen}] at (0,0) {};
+  % click 2: fraudulent charges keep coming
+  \foreach \x in {0.6, 1.1, 1.9, 2.8, 3.6, 4.5, 5.3, 6.4, 7.2, 8.0}
+    \draw[visible on=<2->, bad, very thick] (\x,0) -- (\x,0.6);
+  \node[visible on=<2->, bad, font=\small, above] at (4.3,0.7) {fraudulent charges, one after another};
+  % click 3: batch report next morning
+  \node[visible on=<3->, bad, draw, very thick, rounded corners, font=\small, align=center]
+    (batch) at (10.6,1.9) {\textbf{Batch}: nightly report\\flags the card};
+  \draw[visible on=<3->, bad, -{Stealth}, thick] (batch) -- (10.6,0.1);
+  \node[visible on=<3->, bad, font=\small\bfseries] at (10.6,-1.05) {too late: dozens of charges};
+  % click 4: stream decline at the first charge
+  \node[visible on=<4->, ok, draw, very thick, rounded corners, font=\small, align=center]
+    (stream) at (0.6,-1.9) {\textbf{Stream}: declined\\at the first charge};
+  \draw[visible on=<4->, ok, -{Stealth}, thick] (stream) -- (0.6,-0.1);
+  % opacity must come before `visible on`, or it overrides the hidden state
+  \fill[white, opacity=0.75, visible on=<4->] (0.85,0.02) rectangle (8.3,1.25);
+\end{tikzpicture}

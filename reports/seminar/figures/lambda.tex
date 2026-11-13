@@ -1,13 +1,20 @@
-% Lambda architecture: one input, a batch path and a speed path, merged at serving.
-\begin{tikzpicture}[node distance=6mm and 10mm]
-  \node[box] (src) {events};
-  \node[box, above right=of src] (batch) {batch layer\\\scriptsize recompute all};
-  \node[box, below right=of src] (speed) {speed layer\\\scriptsize recent only};
-  \node[box, below right=of batch] (serve) {serving layer\\\scriptsize merge views};
-  \node[box, right=of serve] (q) {queries};
-  \draw[flow] (src) |- (batch);
-  \draw[flow] (src) |- (speed);
-  \draw[flow] (batch) -| (serve);
-  \draw[flow] (speed) -| (serve);
-  \draw[flow] (serve) -- (q);
+% Lambda architecture, built in clicks: events, batch layer, speed layer, serving, then the cost.
+\begin{tikzpicture}[node distance=7mm and 12mm]
+  \node[box, minimum width=20mm] (src) {events};
+  \node[box, above right=of src, visible on=<2->, minimum width=30mm,
+    alt=<5->{draw=red!75!black, very thick}{}] (batch) {\textbf{batch layer}\\\scriptsize accurate, hours late};
+  \node[box, below right=of src, visible on=<3->, minimum width=30mm,
+    alt=<5->{draw=red!75!black, very thick}{}] (speed) {\textbf{speed layer}\\\scriptsize fast, approximate};
+  \node[box, below right=of batch, visible on=<4->, minimum width=26mm] (serve) {\textbf{serving}\\\scriptsize merge both views};
+  \node[box, right=of serve, visible on=<4->] (q) {queries};
+  \draw[flow, visible on=<2->] (src) |- (batch);
+  \draw[flow, visible on=<3->] (src) |- (speed);
+  \draw[flow, visible on=<4->] (batch) -| (serve);
+  \draw[flow, visible on=<4->] (speed) -| (serve);
+  \draw[flow, visible on=<4->] (serve) -- (q);
+  % click 5: the same logic lives in two engines
+  \node[visible on=<5->, bad, font=\small\bfseries, align=center] at ($(batch)!0.5!(speed) + (0,0)$)
+    {same logic $\times 2$};
+  \draw[visible on=<5->, bad, thick, densely dashed, {Stealth}-{Stealth}]
+    ($(batch.south)+(0.6,0)$) -- ($(speed.north)+(0.6,0)$);
 \end{tikzpicture}

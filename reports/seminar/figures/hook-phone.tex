@@ -1,0 +1,25 @@
+% Hook: a bank alert seconds after paying; click 2 shows how little time the system had.
+\begin{tikzpicture}
+  % phone
+  \draw[thick, rounded corners=6pt, fill=gray!8] (0,0) rectangle (3.2,5.6);
+  \draw[rounded corners=1pt, fill=gray!40] (1.2,5.3) rectangle (2.0,5.4);
+  \draw[fill=white] (0.2,0.5) rectangle (3.0,5.1);
+  \draw (1.6,0.25) circle (0.13);
+  % notification
+  \node[draw=structure.fg, fill=structure.fg!8, rounded corners=4pt, text width=2.4cm,
+    align=left, font=\scriptsize, anchor=north] at (1.6,4.8) {%
+    \textbf{Your bank}\\[1pt]
+    Was this you?\\
+    2.450.000 VND\\
+    at a café, 09:02\\[2pt]
+    {\color{green!50!black}\textbf{Yes}} \quad {\color{red!75!black}\textbf{No}}};
+  % stopwatch, click 2
+  \begin{scope}[shift={(5.4,2.8)}, visible on=<2->]
+    \draw[very thick] (0,0) circle (1.25);
+    \draw[very thick] (0,1.25) -- (0,1.5);
+    \draw[very thick, rounded corners=1pt] (-0.25,1.5) rectangle (0.25,1.7);
+    \draw[very thick, -{Stealth}] (0,0) -- (0.55,0.8);
+    \node[font=\Huge\bfseries, text=structure.fg] at (0,-2.0) {0.2\,s};
+    \node[font=\small] at (0,-2.75) {from tap to decision};
+  \end{scope}
+\end{tikzpicture}

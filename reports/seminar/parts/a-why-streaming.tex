@@ -1,106 +1,103 @@
 % Part A (Kha Sang): why streaming, Lambda vs. Kappa. Budget 8 min: 3 + 5.
+% Mostly diagrams built click by click; what to say is in each \note.
 
 \partslide{Part A: Why streaming}{Kha Sang}{8 min}
 
 \subsection{Why streaming}
 
-\begin{frame}{Data that never stops}
-  \begin{itemize}
-    \item Bounded data: a file or table with an end. Unbounded data: events keep arriving.
-    \item Batch answers ``what happened yesterday''; streaming answers ``what is happening now''.
-    \item \todo{one picture: the same events as a table vs.\ as a timeline}
-  \end{itemize}
-  \note{About 1 min. Define bounded vs. unbounded before any system names.}
+\begin{frame}{Was this you?}
+  \centering
+  \input{figures/hook-phone}
+  \note{1:00. Ask the room: who has had this text seconds after paying? Wait for hands.
+    Click: between your tap and that text, a system decided whether you are you, in about
+    the time it takes to blink. That system never stops: payments arrive all day, every day.
+    Today: how such systems work.}
 \end{frame}
 
-\begin{frame}{The value of a decision decays with time}
-  \begin{itemize}
-    \item The same answer is worth less the later it arrives.
-    \item Velocity: events per second. Latency: time from event to decision.
-    \item \todo{chart: value of a decision vs.\ delay, from milliseconds to days}
-  \end{itemize}
-  \runningexample{Declining a stolen card at checkout stops the loss. Finding it in tomorrow's
-    batch report only explains it.}
-  \note{About 1 min.}
+\begin{frame}{Same data, different moment}
+  \centering
+  \resizebox{0.95\textwidth}{!}{\input{figures/batch-vs-stream}}
+  \vfill
+  \onslide<4->{\large The value of a decision decays with time.}
+  \note{1:00. Click 1: a card is stolen at 9:00. Click 2: the thief starts spending.
+    Click 3: a batch system runs the same rule in tonight's job and flags the card tomorrow
+    morning, after dozens of charges. Click 4: a streaming system runs the same rule on each
+    event and declines the first charge. Same data, same rule; only when we look differs.}
 \end{frame}
 
-\begin{frame}{Where streaming is used}
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \begin{itemize}
-      \item Payments: fraud scoring
-      \item Ride hailing: pricing, ETA
-      \item Ads: bidding, budget pacing
-    \end{itemize}
-    \column{0.5\textwidth}
-    \begin{itemize}
-      \item Monitoring: alerts on metrics and logs
-      \item IoT: sensor anomalies
-      \item \todo{one example from a course lecture}
-    \end{itemize}
-  \end{columns}
-  \note{About 1 min. Other domains matter: the seminar is not about fraud.}
+\begin{frame}{A batch has an end. A stream does not.}
+  \centering
+  \resizebox{0.85\textwidth}{!}{\input{figures/bounded-unbounded}}
+  \note{0:30. Bounded data has a last row, so we can wait for it and compute. Click:
+    unbounded data keeps arriving, so we must compute while it flows, with partial
+    information. Part B is about exactly that.}
+\end{frame}
+
+\begin{frame}{Not just fraud}
+  \centering
+  \vfill
+  \input{figures/use-cases}
+  \vfill
+  {\large Fast events, short decision window.}
+  \vfill
+  \note{0:30. Pricing a ride, bidding for an ad slot, paging an engineer, spotting a
+    failing sensor: same shape. Fraud stays our running example.}
 \end{frame}
 
 \subsection{Lambda vs.\ Kappa}
 
-\begin{frame}{Lambda architecture}
-  \begin{center}
-    \input{figures/lambda}
-  \end{center}
-  \begin{itemize}
-    \item Batch layer recomputes accurate views; speed layer covers the gap with fast,
-      approximate ones; serving layer merges both.
-    \item Proposed by Nathan Marz \todo{cite: Marz \& Warren, \emph{Big Data}, 2015}.
-  \end{itemize}
-  \note{About 1.5 min.}
+\begin{frame}{Lambda: run both}
+  \centering
+  \vfill
+  \resizebox{0.85\textwidth}{!}{\input{figures/lambda}}
+  \vfill
+  \note{1:30. We want fast and accurate. Nathan Marz's answer, the Lambda architecture:
+    run both. Click: a batch layer recomputes accurate views from all history, hours late.
+    Click: a speed layer covers the last hours, fast but approximate. Click: serving merges
+    the two. Click: the catch, the same logic is written twice, in two engines, and the two
+    drift apart: two codebases, two sets of bugs, numbers that disagree.}
 \end{frame}
 
-\begin{frame}{The cost of two code paths}
-  \begin{itemize}
-    \item The same logic is written twice, for the batch engine and the stream engine.
-    \item The two paths drift apart, and results disagree.
-    \item \todo{real example of a Lambda system and why it moved away}
-  \end{itemize}
-  \note{About 1 min.}
-\end{frame}
-
-\begin{frame}{Kappa architecture}
-  \begin{center}
-    \input{figures/kappa}
-  \end{center}
-  \begin{itemize}
-    \item One stream engine and one replayable log. Reprocessing means replaying the log
-      through a new version of the job.
-    \item Proposed by Jay Kreps \todo{cite: ``Questioning the Lambda Architecture'', 2014}.
-  \end{itemize}
-  \note{About 1.5 min.}
+\begin{frame}{Kappa: one engine, a log you can rewind}
+  \centering
+  \vfill
+  \resizebox{0.95\textwidth}{!}{\input{figures/kappa}}
+  \vfill
+  \note{1:30. Jay Kreps, 2014: drop the batch layer. Keep every event in a replayable log
+    and run one stream job. Click: logic changes? Start version 2. Click: replay history
+    through it from the start of the log. Click: when it has caught up, switch over and
+    retire version 1. Reprocessing is a replay, not a second system.}
 \end{frame}
 
 \begin{frame}{Lambda or Kappa?}
-  \centering\small
-  \begin{tabular}{@{}lll@{}}
-    \toprule
-    & Lambda & Kappa \\
-    \midrule
-    Code paths & two (batch + stream) & one \\
-    Reprocessing & rerun the batch layer & replay the log \\
-    Needs & batch and stream engines & a long-retention log \\
-    Fits when & \todo{} & \todo{} \\
-    \bottomrule
-  \end{tabular}
-  \vfill
-  \runningexample{A Kappa design: transactions go into Kafka, one Flink job decides, and
-    reprocessing is a replay of the topic. Part B looks inside that job.}
-  \note{About 1 min. Hand over to Part B.}
+  \centering
+  \begin{tikzpicture}[card/.style={draw=structure.fg, very thick, rounded corners=4pt,
+      minimum width=5.6cm, minimum height=2.4cm, align=center}]
+    \node[card] (l) at (0,0) {\textbf{Lambda}\\[4pt]\small 2 engines, 2 code paths\\
+      \small heavy history in batch};
+    \node[card] (k) at (6.6,0) {\textbf{Kappa}\\[4pt]\small 1 engine, 1 code path\\
+      \small needs a long-retention log};
+    \begin{scope}[visible on=<2->, shift={(0.6,-2.6)}]
+      \node[font=\small\bfseries, text=green!50!black] at (2.7,0.75) {Our running example is Kappa};
+      \node[box] (t) at (0,0) {card taps};
+      \node[box, right=8mm of t] (kf) {Kafka log};
+      \node[box, right=8mm of kf] (fl) {one Flink job};
+      \node[box, right=8mm of fl] (d) {approve / decline};
+      \draw[flow] (t) -- (kf); \draw[flow] (kf) -- (fl); \draw[flow] (fl) -- (d);
+    \end{scope}
+  \end{tikzpicture}
+  \note{1:30. Lambda still fits when heavy recomputation over years of history is cheaper
+    in batch, for example training a large model. Kappa fits when one engine can do both
+    and the log keeps enough history. Click: our running example is Kappa: card taps into a
+    Kafka log, one Flink job decides. Hand over: inside that Flink box, time gets tricky.
+    Tâm?}
 \end{frame}
 
 \begin{frame}{References (Part A)}
   \footnotesize
   \begin{itemize}
-    \item \todo{Marz \& Warren, \emph{Big Data: Principles and best practices of scalable
-      realtime data systems}, Manning, 2015.}
-    \item \todo{Kreps, ``Questioning the Lambda Architecture'', O'Reilly Radar, 2014.}
-    \item \todo{Akidau et al., ``The Dataflow Model'', VLDB, 2015.}
+    \item N. Marz and J. Warren, \emph{Big Data: Principles and best practices of scalable
+      realtime data systems}, Manning, 2015.
+    \item J. Kreps, ``Questioning the Lambda Architecture'', O'Reilly Radar, 2014.
   \end{itemize}
 \end{frame}
