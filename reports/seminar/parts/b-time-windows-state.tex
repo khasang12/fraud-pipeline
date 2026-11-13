@@ -1,0 +1,96 @@
+% Part B (Nguyen Van Tam): time, windows and state, engines. Budget 14 min: 5 + 6 + 3.
+
+\partslide{Part B: Time, windows and state}{Nguyen Van Tam}{14 min}
+
+\subsection{Time in streams}
+
+\begin{frame}{Event time vs.\ processing time}
+  \begin{itemize}
+    \item Event time: when it happened. Processing time: when the system sees it.
+    \item Networks, retries and offline devices make the two drift apart.
+    \item \todo{diagram: event time on x, processing time on y, the skew}
+  \end{itemize}
+  \runningexample{A card swiped on a plane is sent hours later, when the phone reconnects.}
+\end{frame}
+
+\begin{frame}{Out-of-order data and watermarks}
+  \begin{itemize}
+    \item A watermark says ``no more events older than $t$ are expected''.
+    \item It lets a window close and emit a result without waiting forever.
+    \item \todo{example: bounded out-of-orderness, e.g.\ 5 s}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Late data}
+  \begin{itemize}
+    \item Events that arrive after the watermark: drop, side output, or update the result.
+    \item Trade-off: completeness vs.\ latency.
+    \item \todo{when you do not need watermarks at all: no windows, no timers}
+  \end{itemize}
+\end{frame}
+
+\subsection{Windows and state}
+
+\begin{frame}{Windows}
+  \begin{itemize}
+    \item Tumbling: fixed size, no overlap.
+    \item Sliding: fixed size, overlapping, one result per slide.
+    \item Session: closes after a gap of inactivity.
+    \item \todo{one figure with the three on the same event timeline}
+  \end{itemize}
+  \runningexample{Velocity rule: more than $N$ transactions per card in the last hour is a
+    sliding window per card.}
+\end{frame}
+
+\begin{frame}{Keyed state}
+  \begin{itemize}
+    \item The stream is partitioned by key; each key has its own state.
+    \item State lives with the operator, not in an external database.
+    \item \todo{state size, TTL, and what happens when a key goes quiet}
+  \end{itemize}
+  \runningexample{Per card: the last card-present location, to flag impossible travel.}
+\end{frame}
+
+\begin{frame}{Checkpoints}
+  \begin{itemize}
+    \item Periodic consistent snapshots of all operator state plus input offsets.
+    \item Barriers flow with the data, so the job keeps running while it snapshots.
+    \item \todo{cite: Carbone et al., lightweight asynchronous snapshots, 2015}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Delivery guarantees}
+  \begin{itemize}
+    \item At most once, at least once, exactly once.
+    \item End-to-end exactly once needs a replayable source and a transactional or
+      idempotent sink.
+    \item \todo{the latency cost of transactional sinks}
+  \end{itemize}
+\end{frame}
+
+\subsection{Engines compared}
+
+\begin{frame}{Flink, Spark Structured Streaming, Kafka Streams}
+  \centering\small
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    & Flink & Spark Structured Streaming & Kafka Streams \\
+    \midrule
+    Model & record at a time & micro-batch & record at a time \\
+    Deployment & cluster & cluster & library in your app \\
+    State & \todo{} & \todo{} & \todo{} \\
+    Latency & \todo{} & \todo{} & \todo{} \\
+    \bottomrule
+  \end{tabular}
+  \note{Hand over to Part C.}
+\end{frame}
+
+\begin{frame}{References (Part B)}
+  \footnotesize
+  \begin{itemize}
+    \item \todo{Akidau et al., ``The Dataflow Model'', VLDB, 2015.}
+    \item \todo{Carbone et al., ``Lightweight Asynchronous Snapshots for Distributed
+      Dataflows'', 2015.}
+    \item \todo{Akidau, Chernyak, Lax, \emph{Streaming Systems}, O'Reilly, 2018.}
+  \end{itemize}
+\end{frame}

@@ -1,0 +1,13 @@
+% Lambda architecture: one input, a batch path and a speed path, merged at serving.
+\begin{tikzpicture}[node distance=6mm and 10mm]
+  \node[box] (src) {events};
+  \node[box, above right=of src] (batch) {batch layer\\\scriptsize recompute all};
+  \node[box, below right=of src] (speed) {speed layer\\\scriptsize recent only};
+  \node[box, below right=of batch] (serve) {serving layer\\\scriptsize merge views};
+  \node[box, right=of serve] (q) {queries};
+  \draw[flow] (src) |- (batch);
+  \draw[flow] (src) |- (speed);
+  \draw[flow] (batch) -| (serve);
+  \draw[flow] (speed) -| (serve);
+  \draw[flow] (serve) -- (q);
+\end{tikzpicture}

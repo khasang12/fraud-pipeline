@@ -1,0 +1,32 @@
+% Shared look and helpers. Change the theme here, not in the part files.
+% sectionpage=none: \partslide draws the part title slide instead.
+\usetheme[progressbar=frametitle, numbering=fraction, sectionpage=none]{metropolis}
+\usepackage[sfdefault]{FiraSans}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, calc}
+
+\tikzset{
+  box/.style={draw, rounded corners=2pt, minimum height=7mm, minimum width=18mm,
+    align=center, font=\small},
+  flow/.style={-{Stealth[length=2mm]}, thick},
+}
+
+% The fraud case is a running example only: the seminar teaches the concepts.
+\newcommand{\runningexample}[1]{%
+  \begin{exampleblock}{Running example: card fraud}\small #1\end{exampleblock}}
+
+% Placeholder the owner replaces before the talk; `make todo` lists what is left.
+\newcommand{\todo}[1]{{\color{red!70!black}\small[TODO: #1]}}
+
+% Part title slide: name, owner and time budget.
+\newcommand{\partslide}[3]{%
+  \section{#1}
+  \begin{frame}[plain]
+    \centering\vfill
+    {\Large\bfseries #1}\par\medskip
+    {\normalsize #2 \quad$\cdot$\quad #3}
+    \vfill
+  \end{frame}}

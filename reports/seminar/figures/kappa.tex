@@ -1,0 +1,13 @@
+% Kappa architecture: one replayable log, one stream job; reprocessing replays the log.
+\begin{tikzpicture}[node distance=10mm]
+  \node[box] (src) {events};
+  \node[box, right=of src] (log) {replayable log\\\scriptsize e.g.\ Kafka};
+  \node[box, right=of log] (job) {stream job v1};
+  \node[box, right=of job] (out) {serving / outputs};
+  \node[box, dashed, below=5mm of job] (job2) {stream job v2};
+  \draw[flow] (src) -- (log);
+  \draw[flow] (log) -- (job);
+  \draw[flow] (job) -- (out);
+  \draw[flow, dashed] (log) |- node[pos=0.75, below, font=\scriptsize] {replay} (job2);
+  \draw[flow, dashed] (job2) -| (out);
+\end{tikzpicture}

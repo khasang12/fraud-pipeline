@@ -1,0 +1,48 @@
+% Seminar: Stream processing, how systems compute on data that never stops.
+% 30 minutes in class. Build with `make` (latexmk + pdflatex).
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{preamble}
+
+\title{Stream processing}
+\subtitle{How systems compute on data that never stops}
+\author{Group 12: Kha Sang, Nguyen Van Tam, Le Duc Phuong}
+\date{HK261 Advanced Topics \quad\textbullet\quad \today}
+
+\begin{document}
+
+\maketitle
+
+\begin{frame}{Agenda}
+  \begin{columns}[T]
+    \column{0.55\textwidth}
+    \begin{enumerate}
+      \item Why streaming
+      \item Lambda vs.\ Kappa
+      \item Time in streams
+      \item Windows, state, checkpoints
+      \item Engines compared
+      \item Probabilistic data structures
+      \item Q\&A
+    \end{enumerate}
+    \column{0.45\textwidth}
+    \small
+    \begin{tabular}{@{}llr@{}}
+      \textbf{A} & Kha Sang, 1--2 & 8 min \\
+      \textbf{B} & Nguyen Van Tam, 3--5 & 14 min \\
+      \textbf{C} & Le Duc Phuong, 6--7 & 8 min
+    \end{tabular}
+  \end{columns}
+  \vfill
+  \runningexample{One card transaction arrives every few milliseconds; we have about 200\,ms to
+    approve, review or decline it. We come back to this case in every part.}
+\end{frame}
+
+\input{parts/a-why-streaming}
+\input{parts/b-time-windows-state}
+\input{parts/c-probabilistic}
+
+\begin{frame}[standout]
+  Questions?
+\end{frame}
+
+\end{document}
