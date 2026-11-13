@@ -1,0 +1,40 @@
+% Five domains with the same shape: fast events, short decision window. Simple TikZ icons.
+\begin{tikzpicture}[icon/.style={draw=structure.fg, very thick, fill=structure.fg!8, rounded corners=3pt},
+    iconcap/.style={font=\small, align=center, below}]
+  % payments: card
+  \begin{scope}[shift={(0,0)}]
+    \draw[icon] (-0.8,-0.5) rectangle (0.8,0.5);
+    \fill[structure.fg] (-0.8,0.15) rectangle (0.8,0.32);
+    \draw[structure.fg, thick] (-0.55,-0.2) -- (0.05,-0.2);
+    \node[iconcap] at (0,-0.75) {Payments\\fraud};
+  \end{scope}
+  % ride hailing: car
+  \begin{scope}[shift={(2.9,0)}]
+    \draw[icon] (-0.85,-0.25) -- (-0.85,0.15) -- (-0.45,0.15) -- (-0.25,0.5) -- (0.4,0.5)
+      -- (0.6,0.15) -- (0.85,0.15) -- (0.85,-0.25) -- cycle;
+    \draw[structure.fg, fill=white, very thick] (-0.45,-0.3) circle (0.17) (0.45,-0.3) circle (0.17);
+    \node[iconcap] at (0,-0.75) {Ride hailing\\pricing, ETA};
+  \end{scope}
+  % ads: billboard with a bid arrow
+  \begin{scope}[shift={(5.8,0)}]
+    \draw[icon] (-0.7,-0.1) rectangle (0.7,0.55);
+    \draw[structure.fg, very thick] (0,-0.1) -- (0,-0.5);
+    \node[font=\scriptsize\bfseries, text=structure.fg] at (0,0.22) {AD};
+    \node[iconcap] at (0,-0.75) {Ads\\bidding};
+  \end{scope}
+  % monitoring: server with alert
+  \begin{scope}[shift={(8.7,0)}]
+    \draw[icon] (-0.55,-0.5) rectangle (0.55,0.5);
+    \draw[structure.fg, thick] (-0.35,0.2) -- (0.35,0.2) (-0.35,-0.1) -- (0.35,-0.1);
+    \fill[red!75!black] (0.75,0.45) circle (0.18);
+    \node[font=\tiny\bfseries, text=white] at (0.75,0.45) {!};
+    \node[iconcap] at (0,-0.75) {Monitoring\\alerts};
+  \end{scope}
+  % IoT: sensor with signal waves
+  \begin{scope}[shift={(11.6,0)}]
+    \draw[icon] (-0.3,-0.5) rectangle (0.3,0.1);
+    \foreach \r in {0.3, 0.5, 0.7}
+      \draw[structure.fg, very thick] (-\r*0.7,0.15+\r*0.5) arc (135:45:\r);
+    \node[iconcap] at (0,-0.75) {IoT\\sensor anomalies};
+  \end{scope}
+\end{tikzpicture}

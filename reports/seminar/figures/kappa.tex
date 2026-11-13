@@ -1,13 +1,19 @@
-% Kappa architecture: one replayable log, one stream job; reprocessing replays the log.
-\begin{tikzpicture}[node distance=10mm]
+% Kappa architecture, built in clicks: one log and one job, then v2, replay, switch-over.
+\begin{tikzpicture}[node distance=11mm]
   \node[box] (src) {events};
-  \node[box, right=of src] (log) {replayable log\\\scriptsize e.g.\ Kafka};
-  \node[box, right=of log] (job) {stream job v1};
-  \node[box, right=of job] (out) {serving / outputs};
-  \node[box, dashed, below=5mm of job] (job2) {stream job v2};
+  \node[box, right=of src, minimum width=28mm] (log) {\textbf{replayable log}\\\scriptsize e.g.\ Kafka};
+  \node[box, right=of log, alt=<4->{draw=gray!50, text=gray!60}{}] (job) {stream job \textbf{v1}};
+  \node[box, right=of job] (out) {outputs};
   \draw[flow] (src) -- (log);
-  \draw[flow] (log) -- (job);
-  \draw[flow] (job) -- (out);
-  \draw[flow, dashed] (log) |- node[pos=0.75, below, font=\scriptsize] {replay} (job2);
-  \draw[flow, dashed] (job2) -| (out);
+  \draw[flow, alt=<4->{gray!50}{}] (log) -- (job);
+  \draw[flow, alt=<4->{gray!50}{}] (job) -- (out);
+  % click 2: new version of the logic
+  \node[box, below=9mm of job, visible on=<2->, alt=<4->{very thick, draw=green!50!black}{dashed}]
+    (job2) {stream job \textbf{v2}};
+  % click 3: replay history from the start of the log
+  \draw[flow, visible on=<3->, ok, very thick] ($(log.south west)+(0.15,0)$) |- node[pos=0.72, below,
+    font=\scriptsize\bfseries] {replay from offset 0} (job2);
+  % click 4: switch over
+  \draw[flow, visible on=<4->, ok, very thick] (job2) -| (out);
+  \node[visible on=<4->, ok, font=\small\bfseries, right] at ($(out.south)+(0.15,-0.9)$) {switch over};
 \end{tikzpicture}
