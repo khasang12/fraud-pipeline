@@ -52,7 +52,7 @@ class EvaluationSummary:
     metrics_flagged: BinaryMetrics  # Flagged = decline or review
     metrics_declined_only: BinaryMetrics  # Strict decline only
     # Ablation, from the same decisions: what each half of decide() flags on its own
-    metrics_rules_only: BinaryMetrics  # any REVIEW_RULES alert in reasons
+    metrics_rules_only: BinaryMetrics  # any rule alert in reasons
     metrics_model_only: BinaryMetrics  # score >= REVIEW_SCORE_THRESHOLD
     pr_auc: float
     roc_auc: float

@@ -33,6 +33,6 @@ def test_compare_policies_gates_travel_on_score() -> None:
     rows = dict(zip(POLICIES, compare_policies(scored), strict=True))
     assert (rows["model only"].flagged, rows["model only"].tp) == (1, 1)
     assert (rows["any rule reviews"].flagged, rows["any rule reviews"].tp) == (4, 2)
-    assert (rows["velocity only (D21)"].flagged, rows["velocity only (D21)"].tp) == (2, 1)
+    assert (rows["travel dropped"].flagged, rows["travel dropped"].tp) == (2, 1)
     assert (rows["travel needs score >= 0.03"].flagged, rows["travel needs score >= 0.03"].tp) == (3, 2)
     assert (rows["travel needs score >= 0.05"].flagged, rows["travel needs score >= 0.05"].tp) == (2, 1)

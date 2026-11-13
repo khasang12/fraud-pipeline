@@ -107,7 +107,7 @@ def test_ablation_splits_rules_and_model() -> None:
     high, low = REVIEW_SCORE_THRESHOLD + 0.01, REVIEW_SCORE_THRESHOLD / 2
     records = [
         # Rule alone catches fraud; the model misses it.
-        {"decision": "review", "score": low, "reasons": ["BLACKLIST"], "is_fraud": True},
+        {"decision": "decline", "score": low, "reasons": ["IMPOSSIBLE_TRAVEL"], "is_fraud": True},
         # Model alone catches fraud; model-only reasons do not count as rules.
         {"decision": "review", "score": high, "reasons": ["ELEVATED_MODEL_SCORE"], "is_fraud": True},
         # Rule false positive.

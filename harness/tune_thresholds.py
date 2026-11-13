@@ -51,7 +51,7 @@ def _travel_needs(min_score: float) -> Policy:
 POLICIES: dict[str, Policy] = {
     "model only": lambda s, r: s >= REVIEW_SCORE_THRESHOLD,
     "any rule reviews": lambda s, r: s >= REVIEW_SCORE_THRESHOLD or bool(r),
-    "velocity only (D21)": lambda s, r: s >= REVIEW_SCORE_THRESHOLD or VELOCITY in r,
+    "travel dropped": lambda s, r: s >= REVIEW_SCORE_THRESHOLD or VELOCITY in r,
     "travel needs score >= 0.03": _travel_needs(0.03),
     "travel needs score >= 0.05": _travel_needs(0.05),
 }

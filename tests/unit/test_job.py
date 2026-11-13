@@ -62,15 +62,10 @@ def test_decide_thresholds():
     assert d_alert_vel.decision == "review"
     assert "VELOCITY" in d_alert_vel.reasons
 
-    # Impossible travel alone does not send to review (spec D21), but stays in reasons
+    # Impossible travel -> review only (spec D17)
     d_alert_travel = decision.decide(TXN, [alert_travel], 0.05, model.MODEL_VERSION)
-    assert d_alert_travel.decision == "approve"
-    assert d_alert_travel.reasons == ["IMPOSSIBLE_TRAVEL"]
-
-    # With an elevated model score the model is the reason for review
-    d_travel_score = decision.decide(TXN, [alert_travel], 0.30, model.MODEL_VERSION)
-    assert d_travel_score.decision == "review"
-    assert d_travel_score.reasons == ["IMPOSSIBLE_TRAVEL", "ELEVATED_MODEL_SCORE"]
+    assert d_alert_travel.decision == "review"
+    assert "IMPOSSIBLE_TRAVEL" in d_alert_travel.reasons
 
     # Blacklist -> review only (spec D20)
     alert_bl = Alert(**{**alert_vel.__dict__, "alert_id": "a3", "rule": "BLACKLIST"})

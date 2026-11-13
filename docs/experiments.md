@@ -58,23 +58,25 @@ Velocity alone is cheaper: 377 rows, 52 fraud (14%). The model is weak on its ow
 its features are per transaction only, with no per-card history such as amount against the
 card's average.
 
-### Rule policy (offline, spec D21)
+### Rule policy (offline)
 
-The E3 numbers above are from `cc7468a`, where every rule alert sent a transaction to review.
 `harness/tune_thresholds.py` replays fraudTrain through the job's detectors and model without
 Flink and compares ways to combine them (1,284,569 rows scored after a 7-day warm-up, 7,455
-fraud). Its "any rule reviews" row matches the pipeline run within 2 points.
+fraud). Its "any rule reviews" row is what `decide()` does, and it matches the pipeline run
+above within 2 points.
 
 | Policy, flagged = review or decline | Flagged | Precision | Recall | F1 |
 |---|---|---|---|---|
 | Model only (score >= 0.10) | 8,890 | 31.6% | 37.7% | 0.344 |
-| Any rule reviews (E3 run above) | 29,182 | 10.4% | 40.7% | 0.166 |
-| Velocity only, travel dropped (D21) | 9,408 | 30.4% | 38.4% | 0.340 |
+| Any rule reviews (as built) | 29,182 | 10.4% | 40.7% | 0.166 |
+| Travel dropped, velocity still reviews | 9,408 | 30.4% | 38.4% | 0.340 |
 | Travel only with score >= 0.03 | 9,687 | 30.0% | 38.9% | 0.339 |
 | Travel only with score >= 0.05 | 9,522 | 30.3% | 38.7% | 0.340 |
 
-Impossible travel no longer sends to review. Re-run E3 on the stack to replace the table
-above with D21 numbers.
+On this data, impossible travel should not send to review on its own: dropping it triples
+precision for 2 points of recall. The prototype keeps it, because the weakness comes from
+Sparkov's synthetic merchant coordinates (spec D17), not from the rule. On real card data
+the rule would be expected to carry signal.
 
 ## E4 results (offline)
 
