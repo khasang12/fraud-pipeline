@@ -2,11 +2,11 @@ import json
 
 import pytest
 
-from sweep import last_json, limits, main, parse_stats, plan, to_mib
+from sweep import last_json, limits, main, parse_stats, plan, run_env, to_mib
 
 
 def test_limits_keep_resources_and_drop_secrets():
-    env = {"TM_CPUS": "4", "TM_MEM": "4g", "FLINK_PARALLELISM": "2", "TASK_SLOTS": "2"}
+    env = {"TM_CPUS": "4", "TM_MEM": "4g", "FLINK_PARALLELISM": "2", "TASK_SLOTS": "2", "TM_REPLICAS": "2"}
     secrets = {"CLICKHOUSE_PASSWORD": "x", "CARD_HASH_KEY": "y", "GRAFANA_ADMIN_PASSWORD": "z"}
     assert limits(env | secrets) == env
 
@@ -71,3 +71,14 @@ def test_dry_run_prints_plan_without_docker(capsys):
     )
     out = capsys.readouterr().out
     assert "1,000 rows" in out and "skip       200" in out
+
+
+def test_run_env_shell_overrides_resource_settings_only(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text("FLINK_PARALLELISM=1\nTM_MEM=2500m\nKAFKA_BOOTSTRAP=from-file\n")
+    monkeypatch.setenv("FLINK_PARALLELISM", "3")
+    monkeypatch.setenv("TM_REPLICAS", "3")
+    monkeypatch.setenv("KAFKA_BOOTSTRAP", "from-shell")
+    env = run_env(env_file)
+    assert env["FLINK_PARALLELISM"] == "3" and env["TM_REPLICAS"] == "3" and env["TM_MEM"] == "2500m"
+    assert env["KAFKA_BOOTSTRAP"] == "from-file"
