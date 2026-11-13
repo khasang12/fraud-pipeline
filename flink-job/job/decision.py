@@ -8,20 +8,18 @@ from contracts import Alert, Decision, Transaction, now_iso
 # highest-precision point; precision falls above it, so a higher decline cut buys nothing.
 DECLINE_SCORE_THRESHOLD = 0.65
 REVIEW_SCORE_THRESHOLD = 0.10
-HARD_DECLINE_RULES = frozenset({"BLACKLIST"})
-# Impossible travel only reviews: Sparkov has no real travel, so on fraudTrain it fires on
-# 1.55% of rows at 1.1% precision (spec D17).
-REVIEW_RULES = frozenset({"VELOCITY", "IMPOSSIBLE_TRAVEL"})
+# No rule declines on its own. Impossible travel fires on 1.55% of fraudTrain rows at 1.1%
+# precision (spec D17); a card blacklist has base-rate precision on Sparkov (spec D20).
+REVIEW_RULES = frozenset({"VELOCITY", "IMPOSSIBLE_TRAVEL", "BLACKLIST"})
 
 
 def decide(txn: Transaction, alerts: list[Alert], score: float, model_version: str) -> Decision:
     reasons = list(dict.fromkeys(a.rule for a in alerts))
     rules = set(reasons)
 
-    if rules & HARD_DECLINE_RULES or score >= DECLINE_SCORE_THRESHOLD:
+    if score >= DECLINE_SCORE_THRESHOLD:
         decision = "decline"
-        if score >= DECLINE_SCORE_THRESHOLD:
-            reasons.append("HIGH_MODEL_SCORE")
+        reasons.append("HIGH_MODEL_SCORE")
     elif rules & REVIEW_RULES or score >= REVIEW_SCORE_THRESHOLD:
         decision = "review"
         if not rules:

@@ -54,8 +54,9 @@ Alerts per rule (rules from spec D17):
 
 The filter works as designed, but a card-level blacklist has no signal on a replay: most of a
 fraud card's transactions are legitimate, so precision is close to the 0.58% base rate. A
-real blacklist would take effect only after the card is reported. Impossible travel is
-limited by the data, since Sparkov has no real travel (spec D17).
+real blacklist would take effect only after the card is reported. So `BLACKLIST` sends to
+review, not decline, and E1-E3 run with `BLACKLIST_FILE` unset (spec D20, issue #15).
+Impossible travel is limited by the data, since Sparkov has no real travel (spec D17).
 
 ## Reproduce
 
