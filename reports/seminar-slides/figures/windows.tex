@@ -1,0 +1,31 @@
+% The three window types over one event timeline. Built in clicks: tumbling, sliding, session.
+% Units are arbitrary: size 4, slide 2, session gap 1.5.
+\begin{tikzpicture}[x=1cm, y=1cm]
+  % guides from each event down through the three rows
+  \foreach \x in {0.5, 1.1, 1.8, 2.9, 5.4, 6.0, 6.9, 7.4, 10.2, 10.9}
+    \draw[gray!45, densely dotted] (\x,0) -- (\x,-4.1);
+  % event timeline
+  \draw[thick, -{Stealth}] (0,0) -- (12.8,0) node[below left, font=\scriptsize] {event time};
+  \foreach \x in {0.5, 1.1, 1.8, 2.9, 5.4, 6.0, 6.9, 7.4, 10.2, 10.9}
+    \node[circle, fill=black, inner sep=1.8pt] at (\x,0) {};
+  \node[font=\small, anchor=east] at (-0.3,0) {events};
+  % click 1: tumbling, size 4
+  \node[font=\small, anchor=east, align=right] at (-0.3,-1.0) {\textbf{Tumbling}\\[-2pt]\scriptsize size 4};
+  \foreach \a/\b in {0/4, 4/8, 8/12}
+    \filldraw[fill=structure.fg!20, draw=structure.fg, thick] (\a,-1.2) rectangle (\b,-0.8);
+  % click 2: sliding, size 4, slide 2
+  \node[visible on=<2->, font=\small, anchor=east, align=right] at (-0.3,-2.35)
+    {\textbf{Sliding}\\[-2pt]\scriptsize size 4, slide 2};
+  \foreach \a/\b in {0/4, 4/8, 8/12}
+    \filldraw[visible on=<2->, fill=green!50!black!20, draw=green!50!black, thick]
+      (\a,-2.3) rectangle (\b,-1.9);
+  \foreach \a/\b in {2/6, 6/10}
+    \filldraw[visible on=<2->, fill=green!50!black!20, draw=green!50!black, thick]
+      (\a,-2.8) rectangle (\b,-2.4);
+  % click 3: session, closes after a gap of 1.5 with no events
+  \node[visible on=<3->, font=\small, anchor=east, align=right] at (-0.3,-3.7)
+    {\textbf{Session}\\[-2pt]\scriptsize gap 1.5};
+  \foreach \a/\b in {0.5/4.4, 5.4/8.9, 10.2/12.4}
+    \filldraw[visible on=<3->, fill=orange!25, draw=orange!80!black, thick]
+      (\a,-3.9) rectangle (\b,-3.5);
+\end{tikzpicture}

@@ -1,0 +1,31 @@
+% Bounded out-of-orderness of 5 s: watermark = largest event time seen - 5 s.
+% Six events in arrival order. Built in clicks: in-order events, one out of order, the
+% watermark advancing, the window [0 s, 5 s) closing, and one late event.
+% Times are illustrative.
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \draw[thick, -{Stealth}] (-0.8,0) -- (11.6,0);
+  \node[font=\scriptsize, anchor=north east] at (11.6,-0.08) {arrival order (processing time)};
+  \node[font=\small, anchor=east] at (-1.0,0.8) {event time};
+  \node[font=\small, anchor=east, align=right] at (-1.0,-1.2) {watermark\\[-2pt]\scriptsize max seen $-$ 5 s};
+  % click 1: two events in order
+  \node[box, minimum width=11mm] at (0,0.8) {1\,s};
+  \node[font=\small] at (0,-1.2) {$-4$\,s};
+  \node[box, minimum width=11mm] at (2,0.8) {4\,s};
+  \node[font=\small] at (2,-1.2) {$-1$\,s};
+  % click 2: out of order, but still ahead of the watermark
+  \node[visible on=<2->, box, minimum width=11mm, alt=<2>{very thick, draw=structure.fg}{}] at (4,0.8) {2\,s};
+  \node[visible on=<2->, font=\small] at (4,-1.2) {$-1$\,s};
+  % click 3: the watermark advances ...
+  \node[visible on=<3->, box, minimum width=11mm] at (6,0.8) {7\,s};
+  \node[visible on=<3->, font=\small] at (6,-1.2) {2\,s};
+  % ... and passes 5 s, so the window [0 s, 5 s) closes
+  \node[visible on=<3->, box, minimum width=11mm] at (8,0.8) {11\,s};
+  \node[visible on=<3->, ok, font=\small\bfseries] at (8,-1.2) {6\,s};
+  \node[visible on=<3->, ok, draw, very thick, rounded corners, font=\small, align=center]
+    (fire) at (6.2,2.5) {window $[0\,\mathrm{s}, 5\,\mathrm{s})$ closes\\count $= 3$};
+  \draw[visible on=<3->, ok, -{Stealth}, thick] (fire) -- (8,1.25);
+  % click 4: an event older than the watermark is late
+  \node[visible on=<4->, box, minimum width=11mm, bad, very thick] at (10,0.8) {3\,s};
+  \node[visible on=<4->, font=\small] at (10,-1.2) {6\,s};
+  \node[visible on=<4->, bad, font=\small\bfseries] at (10,-2.0) {late: $3 < 6$};
+\end{tikzpicture}

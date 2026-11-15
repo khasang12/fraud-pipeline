@@ -1,96 +1,214 @@
-% Part B (Nguyễn Văn Tâm): time, windows and state, engines. Budget 14 min: 5 + 6 + 3.
+% Part B (Nguyễn Văn Tâm): time, windows and state, latency, engines. Budget 14 min: 5 + 6 + 3.
+% Core ideas only: 11 frames, 23 pages with the click-by-click builds.
+% What to say is in each \note.
 
 \partslide{Part B: Time, windows and state}{Nguyễn Văn Tâm}{14 min}
 
 \subsection{Time in streams}
 
 \begin{frame}{Event time vs.\ processing time}
-  \begin{itemize}
-    \item Event time: when it happened. Processing time: when the system sees it.
-    \item Networks, retries and offline devices make the two drift apart.
-    \item \todo{diagram: event time on x, processing time on y, the skew}
-  \end{itemize}
-  \runningexample{A card swiped on a plane is sent hours later, when the phone reconnects.}
+  \begin{columns}[c]
+    \column{0.42\textwidth}
+    \centering
+    \resizebox{!}{0.62\textheight}{\input{figures/time-skew}}
+    \column{0.56\textwidth}
+    \begin{itemize}
+      \item \textbf{Event time}: when it happened.
+      \item \textbf{Processing time}: when the system sees it.
+      \item<2-> The \textcolor{red!75!black}{\textbf{skew}} between them changes all the
+        time and has no upper bound.
+    \end{itemize}
+    \onslide<3->{\runningexample{A card swiped on a plane is sent hours later, when the
+      terminal reconnects.}}
+  \end{columns}
+  \note{1:30. Every event has two clocks. Event time: when it happened. Processing time:
+    when we see it. In a perfect system the two are equal: the dashed diagonal. Click:
+    reality sits above the diagonal, because of networks, retries, queues. The vertical
+    distance is the skew; it changes all the time and nothing bounds it. Click: a card
+    swiped on a plane reaches us hours later. If the question is ``how many payments in the
+    last hour'', which hour do we mean? The answer must be the same whether the data comes
+    live or from a replay, so we count in event time.}
 \end{frame}
 
 \begin{frame}{Out-of-order data and watermarks}
-  \begin{itemize}
-    \item A watermark says ``no more events older than $t$ are expected''.
-    \item It lets a window close and emit a result without waiting forever.
-    \item \todo{example: bounded out-of-orderness, e.g.\ 5 s}
+  \centering
+  \resizebox{0.86\textwidth}{!}{\input{figures/watermark}}
+  \begin{itemize}\small
+    \item A \textbf{watermark} $W$ says: ``no more events older than $W$ are expected''.
+    \item<3-> When $W$ passes the end of a window, the window closes and emits its result.
   \end{itemize}
+  \note{2:00. Counting in event time has a problem: events arrive out of order, so when is
+    a window complete? The system needs a signal, the watermark. The simplest rule: the
+    largest event time seen so far, minus a bound, here 5 seconds. Events 1 and 4 arrive,
+    the watermark is at minus 1. Click: event 2 arrives after event 4, out of order, but it
+    is still ahead of the watermark, so it counts. Click: events 7 and 11 arrive, the
+    watermark moves to 6 and passes 5, the end of the first window. The window closes and
+    emits a count of 3. It did not wait forever, only 5 seconds of event time. Click: now
+    event 3 arrives. Its window is gone: this event is late.}
 \end{frame}
 
 \begin{frame}{Late data}
   \begin{itemize}
-    \item Events that arrive after the watermark: drop, side output, or update the result.
-    \item Trade-off: completeness vs.\ latency.
-    \item \todo{when you do not need watermarks at all: no windows, no timers}
+    \item \textbf{Late}: event time is below the watermark; its window has already closed.
+    \item Three answers: \textbf{drop} it, send it to a \textbf{side output}, or keep the
+      window open for an \textbf{allowed lateness} and emit an updated result.
+    \item A larger bound means more complete results, but every result waits longer.
+    \item<2-> Watermarks only drive \textbf{windows and timers}. Logic that decides per
+      event, on keyed state, needs none and never waits.
   \end{itemize}
+  \onslide<2->{\runningexample{An approve or decline is due in milliseconds. It cannot
+    wait for a watermark: each payment is judged on arrival.}}
+  \note{1:30. An event below the watermark is late. Three answers. Drop it. Route it to a
+    side output, for example to a correction job. Or keep the window around for an allowed
+    lateness and emit an updated result, and then everything downstream must accept
+    corrections. The bound itself is a trade-off between completeness and latency: every
+    result waits for the bound. Click: and this is not always needed. Watermarks exist to
+    close windows and fire timers. If the logic answers each event at once from per-key
+    state, there is nothing to close. Our fraud decision works like that.}
 \end{frame}
 
 \subsection{Windows and state}
 
 \begin{frame}{Windows}
-  \begin{itemize}
-    \item Tumbling: fixed size, no overlap.
-    \item Sliding: fixed size, overlapping, one result per slide.
-    \item Session: closes after a gap of inactivity.
-    \item \todo{one figure with the three on the same event timeline}
-  \end{itemize}
-  \runningexample{Velocity rule: more than $N$ transactions per card in the last hour is a
-    sliding window per card.}
+  \centering
+  \resizebox{0.8\textwidth}{!}{\input{figures/windows}}
+  \par\bigskip
+  \onslide<3->{\runningexample{Velocity rule: more than $N$ payments per card in the last
+    hour is a sliding window per card.}}
+  \note{1:30. A stream never ends, so an aggregate needs a finite slice: a window. Same
+    ten events, three ways to slice. Tumbling: fixed size, no overlap, every event in
+    exactly one window, like a count per hour. Click: sliding: fixed size, but a new window
+    starts every slide, so windows overlap and an event belongs to several: the last hour,
+    refreshed every minute. Click: session: no fixed size, a window stays open while events
+    keep coming and closes after a gap of silence, so each key gets its own boundaries: one
+    visit to a shop. The velocity rule in fraud detection is the sliding kind, per card.}
 \end{frame}
 
 \begin{frame}{Keyed state}
   \begin{itemize}
-    \item The stream is partitioned by key; each key has its own state.
-    \item State lives with the operator, not in an external database.
-    \item \todo{state size, TTL, and what happens when a key goes quiet}
+    \item The stream is partitioned by key. All events of one key reach the same worker,
+      which holds that key's \textbf{state}.
+    \item State lives \textbf{inside the operator}: a read is a local lookup, not a call
+      to a database.
+    \item<2-> State grows with the number of keys, so it needs a \textbf{time-to-live}
+      (TTL): a key that goes quiet is removed.
   \end{itemize}
-  \runningexample{Per card: the last card-present location, to flag impossible travel.}
+  \onslide<2->{\runningexample{Per card: the last card-present location, to flag impossible
+    travel. A card unused for a day loses its state.}}
+  \note{1:15. A window is one kind of memory. The general form is keyed state. Partition
+    the stream by key, say the card number: all events of one card go to the same worker,
+    in order, and the worker keeps that card's state next to the code. Reading it is a
+    local lookup, which is why one event costs microseconds, not a database round trip.
+    Click: the price: state grows with the number of keys, and a key that goes quiet never
+    sends another event to clean up after itself, so state gets a time-to-live. For
+    impossible travel we keep the last location per card and let it expire.}
 \end{frame}
 
 \begin{frame}{Checkpoints}
   \begin{itemize}
-    \item Periodic consistent snapshots of all operator state plus input offsets.
-    \item Barriers flow with the data, so the job keeps running while it snapshots.
-    \item \todo{cite: Carbone et al., lightweight asynchronous snapshots, 2015}
+    \item State in memory dies with the machine. A \textbf{checkpoint} is a consistent
+      snapshot of all operator state plus the input offsets, on durable storage.
+    \item \textbf{Barriers} flow with the data: each operator snapshots its state when the
+      barrier arrives, so the job never stops (Carbone et al., 2015).
+    \item<2-> \textbf{Recovery}: restore the last checkpoint, rewind the sources to its
+      offsets, replay.
   \end{itemize}
+  \note{1:30. Local state is fast, but it dies with the machine. The answer is the
+    checkpoint: a snapshot of all state plus how far we have read the input, taken
+    consistently, as if the whole job froze at one instant. But it does not freeze. The
+    sources inject a barrier into the stream; it flows with the data. An operator that
+    receives the barrier snapshots its state and forwards the barrier; the write happens in
+    the background. This is asynchronous barrier snapshotting, from Carbone and others,
+    2015, a variant of the Chandy--Lamport algorithm. Click: after a failure: load the last
+    complete checkpoint, rewind the log to the saved offsets, replay. State and input
+    position always match, so no event is lost and none is counted twice in the state.}
 \end{frame}
 
 \begin{frame}{Delivery guarantees}
   \begin{itemize}
-    \item At most once, at least once, exactly once.
-    \item End-to-end exactly once needs a replayable source and a transactional or
-      idempotent sink.
-    \item \todo{the latency cost of transactional sinks}
+    \item \textbf{At most once}: no replay. May lose events.
+    \item \textbf{At least once}: replay after a failure. Duplicates possible.
+    \item \textbf{Exactly once}: each event takes effect once, even if processed twice.
+    \item<2-> \textbf{End to end} needs a replayable source and a sink that is
+      \textbf{idempotent} (writes at once) or \textbf{transactional} (commits with the
+      checkpoint, so results wait for it).
   \end{itemize}
+  \onslide<2->{\runningexample{A decision is stored under its transaction id. A replay
+    writes the same row again: at least once, with the effect of exactly once.}}
+  \note{1:45. What does the outside world see after a failure? Three levels. At most once:
+    never replay, some events vanish. At least once: replay, some events show up twice.
+    Exactly once: it does not mean processed once, it means the effect appears once.
+    Inside the engine, checkpoints already give that. Click: end to end is harder, because
+    output that has left the engine cannot be rolled back. The source must be replayable,
+    and the sink either idempotent or transactional, committing in two phases with the
+    checkpoint. The transactional way has a price: results become visible only when a
+    checkpoint completes, so latency is at least the checkpoint interval, seconds. An
+    idempotent sink writes at once. A fraud decision keyed by its transaction id is
+    naturally idempotent, so at least once is enough.}
 \end{frame}
 
-\subsection{Engines compared}
+\subsection{Latency and engines}
+
+\begin{frame}{Latency and backpressure}
+  \begin{itemize}
+    \item \textbf{Latency}: from the event happening to the result coming out. Report
+      percentiles (p50, p99), not the mean: the tail is what users feel.
+    \item Below capacity, latency stays flat. Near capacity, queues build up and the tail
+      rises sharply.
+    \item<2-> \textbf{Backpressure}: a slow operator slows everything upstream, back to
+      the source, and the log holds the backlog. Nothing is lost, but results arrive later.
+  \end{itemize}
+  \onslide<2->{\runningexample{A decision that arrives after the terminal's timeout is
+    worthless, so the p99 is checked against a deadline, not the average.}}
+  \note{1:00. One more property before we compare engines: latency. Measure it from the
+    event to the result, and look at percentiles: the mean hides the slow one percent, and
+    that one percent is a customer waiting at the till. As load grows, latency stays flat
+    until the job nears its capacity; then queues build and the tail rises fast. Click:
+    what happens beyond that? Backpressure: a slow operator makes its inputs wait, and the
+    wait travels upstream to the source, which simply reads the log more slowly. Nothing
+    is dropped, but everything is late. For a fraud decision, late means useless.}
+\end{frame}
 
 \begin{frame}{Flink, Spark Structured Streaming, Kafka Streams}
-  \centering\small
-  \begin{tabular}{@{}llll@{}}
-    \toprule
-    & Flink & Spark Structured Streaming & Kafka Streams \\
-    \midrule
-    Model & record at a time & micro-batch & record at a time \\
-    Deployment & cluster & cluster & library in your app \\
-    State & \todo{} & \todo{} & \todo{} \\
-    Latency & \todo{} & \todo{} & \todo{} \\
-    \bottomrule
+  \centering\footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{@{}>{\bfseries}p{2.1cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{3.5cm}@{}}
+    \rowcolor{structure.fg}
+    & \textcolor{white}{\textbf{Flink}} & \textcolor{white}{\textbf{Spark Structured Streaming}}
+      & \textcolor{white}{\textbf{Kafka Streams}} \\
+    Model & one record at a time & micro-batches & one record at a time \\
+    \rowcolor{structure.fg!8}
+    Deployment & its own cluster & a Spark cluster & a library inside your app \\
+    Recovery & barrier checkpoints & checkpoint and log per micro-batch
+      & changelog topics in Kafka \\
+    \rowcolor{structure.fg!8}
+    Latency & milliseconds & about 100 ms to seconds & milliseconds \\
+    \textcolor{structure.fg}{Fits when} & low latency, large state, event-time logic
+      & Spark is already there; batch and stream share one API
+      & Kafka in, Kafka out; no cluster to run \\
+    \arrayrulecolor{structure.fg}\specialrule{0.8pt}{0pt}{0pt}
   \end{tabular}
-  \note{Hand over to Part C.}
+  \note{1:30. Three engines, the same concepts, different choices. Flink and Kafka Streams
+    handle one record at a time; Spark cuts the stream into small batches and runs each as
+    a batch job. Flink and Spark need a cluster; Kafka Streams is a library, your service is
+    the stream processor. Recovery: Flink uses the barrier checkpoints we just saw; Spark
+    logs offsets and state per batch; Kafka Streams writes every state change to a
+    changelog topic and rebuilds from it. Latency follows the model: milliseconds per
+    record, a batch interval for micro-batches. Last row: when each fits. 0:30 hand over:
+    all of this assumed the state fits. What if a set, like a card blacklist, is too large
+    to store exactly? Phương.}
 \end{frame}
 
 \begin{frame}{References (Part B)}
   \footnotesize
   \begin{itemize}
-    \item \todo{Akidau et al., ``The Dataflow Model'', VLDB, 2015.}
-    \item \todo{Carbone et al., ``Lightweight Asynchronous Snapshots for Distributed
-      Dataflows'', 2015.}
-    \item \todo{Akidau, Chernyak, Lax, \emph{Streaming Systems}, O'Reilly, 2018.}
+    \item T. Akidau et al., ``The Dataflow Model: A Practical Approach to Balancing
+      Correctness, Latency, and Cost in Massive-Scale, Unbounded, Out-of-Order Data
+      Processing'', \emph{PVLDB} 8(12), 2015.
+    \item T. Akidau, S. Chernyak and R. Lax, \emph{Streaming Systems}, O'Reilly, 2018.
+    \item P. Carbone et al., ``Lightweight Asynchronous Snapshots for Distributed
+      Dataflows'', arXiv:1506.08603, 2015.
+    \item P. Carbone et al., ``Apache Flink: Stream and Batch Processing in a Single
+      Engine'', \emph{IEEE Data Engineering Bulletin} 38(4), 2015.
   \end{itemize}
 \end{frame}
