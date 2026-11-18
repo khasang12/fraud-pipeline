@@ -9,4 +9,3 @@ __pycache__/
 .DS_Store
 results/
 data/blacklist.txt
-docs/superpowers/
