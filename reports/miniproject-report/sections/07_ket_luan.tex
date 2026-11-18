@@ -3,12 +3,28 @@
 
 \section{Kết quả so với mục tiêu}
 \label{sec:ket_qua}
-\dy{Đối chiếu từng mục tiêu ở Mục~\ref{sec:muc_tieu} với kết quả E1--E4.}
+Nhóm đã triển khai pipeline Kappa end-to-end: Kafka nhận luồng, PyFlink xử lý theo khóa,
+ClickHouse lưu kết quả và Grafana phục vụ phân tích. Trên một laptop, ba TaskManager đạt
+ít nhất \num{7200} quyết định/s, dưới mục tiêu tải \num{10000} sự kiện/s. p99 trung vị
+dưới 200 ms tới khoảng \num{1000}/s; p95 trung vị dưới ngưỡng tới \num{1500}/s.
+
+Trên Sparkov với nhãn trễ, mô hình đạt PR-AUC \num{0.216} và ROC-AUC \num{0.825}. Chính
+sách kết hợp đạt recall \num{38.76}\% nhưng precision chỉ \num{9.90}\%, phần lớn do luật
+di chuyển bất khả thi trên tọa độ tổng hợp. Bloom filter đạt FPR \num{0.994}\% ở gần một
+triệu phần tử, sát mục tiêu 1\%. Pipeline đã chạy end-to-end, song chưa đạt mọi mục tiêu
+về tải và chất lượng cảnh báo.
 
 \section{Hạn chế}
 \label{sec:han_che}
-\dy{Một máy, không HA, mô hình ngoài Flink state, dữ liệu tổng hợp.}
+Đánh giá chỉ chạy trên một laptop; mỗi cấu hình scale-out E1 có một lần chạy và ở tải cao
+generator tranh CPU với các dịch vụ. Sparkov không có vị trí thật hay thời điểm chủ thẻ
+báo mất thẻ, nên không thể đánh giá đúng luật di chuyển và blacklist. Mô hình chỉ dùng đặc
+trưng từng giao dịch, còn trọng số nằm ngoài checkpoint và mất khi TaskManager khởi động
+lại. Vì vậy, kết quả chưa thể khái quát sang dữ liệu và cụm sản xuất.
 
 \section{Hướng phát triển}
 \label{sec:huong_phat_trien}
-\dy{Ví dụ: mô hình trong Flink state, blacklist có ngày báo cáo, chạy trên cụm nhiều máy.}
+Tiếp theo, chạy lặp E1 trên cụm nhiều máy; lưu trọng số và bộ đệm mô hình trong Flink state;
+bổ sung lịch sử theo thẻ; rồi đánh giá luật trên dữ liệu có thời điểm báo cáo và vị trí
+đáng tin cậy. Hiệu chỉnh ngưỡng theo chi phí review, decline và bỏ sót, sau đó lặp E1--E4
+để báo cáo độ biến thiên.
