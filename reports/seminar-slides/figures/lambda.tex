@@ -13,8 +13,8 @@
   \draw[flow, visible on=<4->] (speed) -| (serve);
   \draw[flow, visible on=<4->] (serve) -- (q);
   % click 5: the same logic lives in two engines
-  \node[visible on=<5->, bad, font=\small\bfseries, align=center] at ($(batch)!0.5!(speed) + (0,0)$)
-    {same logic $\times 2$};
   \draw[visible on=<5->, bad, thick, densely dashed, {Stealth}-{Stealth}]
     ($(batch.south)+(0.6,0)$) -- ($(speed.north)+(0.6,0)$);
+  \node[visible on=<5->, bad, fill=white, inner sep=2pt, font=\small\bfseries, align=center] at ($(batch)!0.5!(speed) + (0,0)$)
+    {same logic $\times 2$};
 \end{tikzpicture}

@@ -1,18 +1,157 @@
 \chapter{Tổng quan và các công trình liên quan}
 \label{chap:tong_quan}
 
+Chương này đặt đề tài vào bối cảnh chung. Trước hết, chương phân biệt xử lý theo lô với xử
+lý luồng, rồi so sánh hai kiến trúc kinh điển cho dữ liệu lớn là Lambda và Kappa. Tiếp theo,
+chương điểm qua ba hệ xử lý luồng phổ biến và lý do nhóm chọn Apache Flink. Phần cuối nêu các
+hướng tiếp cận phát hiện gian lận và vị trí của đề tài so với chúng.
+
 \section{Xử lý theo lô và xử lý luồng}
 \label{sec:lo_va_luong}
-\dy{Dữ liệu có biên và không biên; độ trễ so với độ đầy đủ. Nguồn: reports/seminar-slides phần A (chỉ khái niệm).}
+Sự khác biệt cốt lõi giữa hai cách xử lý nằm ở tính chất của dữ liệu đầu vào, như minh họa ở
+Hình~\ref{fig:bounded}:
+\begin{itemize}
+  \item \textbf{Dữ liệu có biên} (bounded) có điểm kết thúc. Hệ thống \textbf{xử lý theo lô}
+  chờ đủ dữ liệu, tính một lần, và kết quả là cuối cùng.
+  \item \textbf{Dữ liệu không biên} (unbounded) đến liên tục và không bao giờ kết thúc. Hệ thống
+  \textbf{xử lý luồng} phải tính toán \emph{trong khi} dữ liệu đang đến; kết quả chỉ là tạm
+  thời và được cập nhật khi có sự kiện mới.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.8\textwidth}{!}{\input{../seminar-slides/figures/bounded-unbounded}}
+\caption[Dữ liệu có biên và không biên]{Dữ liệu có biên (trái) có dòng cuối cùng; dữ liệu
+không biên (phải) tiếp tục đến mãi.}
+\label{fig:bounded}
+\end{figure}
+
+Lựa chọn giữa hai cách xử lý là một sự đánh đổi giữa \emph{độ trễ} và \emph{độ đầy đủ}:
+xử lý theo lô có đủ thông tin nhưng chậm hàng giờ, còn xử lý luồng trả lời trong mili giây
+nhưng phải quyết định khi thông tin chưa đầy đủ, chẳng hạn khi nhãn gian lận chưa đến hoặc
+sự kiện đến sai thứ tự~\cite{akidau2015dataflow}. Với bài toán chống gian lận, \textbf{giá trị
+của một quyết định giảm dần theo thời gian}, nên độ trễ được ưu tiên.
 
 \section{Kiến trúc Lambda và Kappa}
 \label{sec:lambda_kappa}
-\dy{Hai đường xử lý của Lambda và chi phí giữ hai mã nguồn; Kappa dùng một log và phát lại~\cite{kreps2014kappa}. Nguồn: reports/seminar-slides phần A.}
+
+\textbf{Kiến trúc Lambda}~\cite{marz2015bigdata} muốn có kết quả vừa nhanh vừa chính xác bằng
+cách chạy song song hai nhánh (Hình~\ref{fig:lambda}):
+\begin{itemize}
+  \item \textbf{Batch layer} tính lại kết quả từ toàn bộ lịch sử: chính xác nhưng trễ nhiều giờ.
+  \item \textbf{Speed layer} chỉ xử lý dữ liệu vài giờ gần nhất: nhanh nhưng gần đúng.
+  \item \textbf{Serving layer} gộp kết quả của hai nhánh để trả lời truy vấn.
+\end{itemize}
+Nhược điểm của Lambda là \textbf{cùng một logic phải viết hai lần} trên hai engine khác nhau.
+Theo thời gian, hai bản dễ lệch nhau, dẫn đến hai bộ lỗi và những con số không khớp.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.9\textwidth}{!}{\input{../seminar-slides/figures/lambda}}
+\caption[Kiến trúc Lambda]{Kiến trúc Lambda: hai nhánh batch và speed chạy song song, serving
+layer gộp kết quả. Cùng một logic tồn tại ở hai nơi.}
+\label{fig:lambda}
+\end{figure}
+
+\textbf{Kiến trúc Kappa}~\cite{kreps2014kappa} bỏ hẳn batch layer. Mọi sự kiện được ghi vào
+một \emph{log có thể phát lại} (ví dụ Kafka), và chỉ một job xử lý luồng tính ra kết quả. Khi
+logic thay đổi, nhóm vận hành triển khai phiên bản mới của job, cho nó đọc lại log từ đầu để
+xử lý lại lịch sử, rồi chuyển đầu ra sang phiên bản mới (Hình~\ref{fig:kappa}). Như vậy,
+\emph{xử lý lại chỉ là phát lại log}, không cần một hệ thống thứ hai.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.85\textwidth}{!}{\input{../seminar-slides/figures/kappa}}
+\caption[Kiến trúc Kappa]{Kiến trúc Kappa: một log có thể phát lại và một job xử lý luồng.
+Phiên bản mới (v2) đọc lại log từ offset 0, bắt kịp, rồi thay thế phiên bản cũ.}
+\label{fig:kappa}
+\end{figure}
+
+Bảng~\ref{tab:lambda_kappa} tóm tắt sự khác biệt giữa hai kiến trúc.
+
+\begin{table}[H]
+\centering\small
+\caption{So sánh kiến trúc Lambda và Kappa}
+\label{tab:lambda_kappa}
+\begin{tabular}{@{}>{\bfseries\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}@{}}
+\toprule
+ & Lambda & Kappa\\
+\midrule
+Engine & batch và stream & chỉ stream\\
+Mã nguồn & hai bản, đồng bộ thủ công & một bản\\
+Xử lý lại & chạy lại batch layer & phát lại log vào job mới\\
+Kết quả & ước lượng nhanh, chính xác sau & một kết quả, cập nhật theo từng sự kiện\\
+Chi phí vận hành & hai hệ thống & một hệ thống, cộng chi phí lưu log dài hạn\\
+Phù hợp với & tính toán nặng trên nhiều năm dữ liệu, báo cáo kiểm toán & quyết định thời gian
+thực, logic thay đổi thường xuyên\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bài toán chống gian lận cần quyết định thời gian thực và luật thay đổi thường xuyên, nên
+\textbf{nhóm chọn kiến trúc Kappa}.
 
 \section{Các hệ xử lý luồng}
 \label{sec:engines}
-\dy{So sánh ngắn Flink, Spark Structured Streaming, Kafka Streams; lý do chọn Flink. Nguồn: reports/seminar-slides phần B.}
+Ba hệ xử lý luồng mã nguồn mở phổ biến nhất hiện nay là Apache Flink, Spark Structured
+Streaming và Kafka Streams. Bảng~\ref{tab:engines} so sánh chúng theo các tiêu chí quan trọng
+với đề tài.
 
-\section{Các hệ thống phát hiện gian lận liên quan}
+\begin{table}[H]
+\centering\small
+\caption{So sánh ba hệ xử lý luồng}
+\label{tab:engines}
+\begin{tabular}{@{}>{\bfseries}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}@{}}
+\toprule
+ & Flink & Spark Structured Streaming & Kafka Streams\\
+\midrule
+Mô hình & từng bản ghi & lô nhỏ (micro-batch) & từng bản ghi\\
+Triển khai & cụm riêng & cụm Spark & thư viện trong ứng dụng\\
+Khôi phục & checkpoint bằng barrier & checkpoint và log theo từng lô & changelog topic trong Kafka\\
+Độ trễ & mili giây & khoảng \num{100} ms đến vài giây & mili giây\\
+Phù hợp khi & cần độ trễ thấp, trạng thái lớn, logic theo event time & đã có sẵn Spark; dùng
+chung API cho lô và luồng & đầu vào và đầu ra đều là Kafka; không muốn vận hành cụm\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kafka~\cite{kreps2011kafka} là lựa chọn phổ biến cho tầng log, còn Spark Structured Streaming
+được mô tả chi tiết trong~\cite{armbrust2018structured}. Nhóm chọn \textbf{Apache
+Flink}~\cite{carbone2015flink} vì ba lý do:
+\begin{itemize}
+  \item \textbf{Xử lý từng bản ghi}, nên độ trễ ở mức mili giây, phù hợp ngân sách \num{200} ms.
+  \item \textbf{Trạng thái theo khóa} được quản lý sẵn và khôi phục bằng checkpoint
+  nhất quán~\cite{carbone2015snapshots}, đúng nhu cầu lưu lịch sử theo từng thẻ.
+  \item \textbf{PyFlink} cho phép viết luật và mô hình bằng Python, ngôn ngữ cả nhóm sử dụng
+  cho phần học máy. Trong Flink, các toán tử chạy trên các \textbf{tiến trình thực thi}
+  (TaskManager), mỗi tiến trình có một số \textbf{khe} (slot) để chạy song song. Với PyFlink,
+  mỗi TaskManager có một trình thông dịch Python với \textbf{khóa toàn cục của trình thông dịch}
+  (Global Interpreter Lock, GIL), chỉ cho một luồng chạy mã Python tại một thời điểm. Đây là cái
+  giá của lựa chọn này, được phân tích ở Mục~\ref{sec:e1}.
+\end{itemize}
+
+\section{Các hướng tiếp cận phát hiện gian lận}
 \label{sec:lien_quan}
-\dy{Hệ dựa trên luật, mô hình theo lô, mô hình trực tuyến; vị trí của dự án này so với chúng.}
+Các tổng quan về phát hiện gian lận~\cite{bolton2002statistical, abdallah2016survey} chia các hệ
+thống phát hiện gian lận thẻ thành ba nhóm chính:
+\begin{itemize}
+  \item \textbf{Hệ dựa trên luật:} chuyên gia định nghĩa các quy tắc, ví dụ ``quá nhiều giao dịch
+  trong một giờ''. Ưu điểm là dễ giải thích và triển khai nhanh; nhược điểm là khó bao quát các
+  kiểu gian lận mới và dễ sinh nhiều báo động nhầm.
+  \item \textbf{Mô hình học máy huấn luyện theo lô:} mô hình được huấn luyện định kỳ trên dữ liệu
+  đã gán nhãn rồi triển khai để chấm điểm. Cách này cho kết quả tốt nhưng chậm thích nghi
+  khi hành vi gian lận thay đổi.
+  \item \textbf{Mô hình học trực tuyến:} mô hình cập nhật liên tục khi nhãn mới đến. Thách thức
+  chính là nhãn trễ và \textbf{trôi khái niệm} (concept drift), hai vấn đề đã được nghiên cứu kỹ trong
+  bài toán gian lận thẻ~\cite{dalpozzolo2018realistic}.
+\end{itemize}
+
+Về mặt hệ thống, SCARFF~\cite{carcillo2018scarff} là một ví dụ gần với đề tài: một khung xử lý
+luồng dựa trên Kafka và Spark cho phát hiện gian lận thẻ. Đề tài này có các điểm khác biệt sau:
+\begin{itemize}
+  \item kết hợp \textbf{cả luật và mô hình học trực tuyến} trong cùng một job xử lý luồng;
+  \item theo \textbf{kiến trúc Kappa thuần} với Flink xử lý từng bản ghi, thay vì micro-batch;
+  \item \textbf{mô phỏng nhãn trễ \num{7} ngày} ngay trong luồng dữ liệu để đánh giá sát thực tế;
+  \item ưu tiên \textbf{khả năng tái lập} trên một máy laptop thay vì quy mô cụm.
+\end{itemize}
+Các giải pháp thương mại đang được dùng trong thực tế được trình bày ở Mục~\ref{sec:thuc_te}.

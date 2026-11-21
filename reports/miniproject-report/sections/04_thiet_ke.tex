@@ -1,34 +1,349 @@
 \chapter{Thiết kế hệ thống}
 \label{chap:thiet_ke}
 
+Chương này trình bày thiết kế của hệ thống: kiến trúc tổng thể, các topic và schema contract,
+cấu trúc của job Flink, ba luật phát hiện, hàm ra quyết định và các lựa chọn thiết kế quan trọng.
+Phần hiện thực cụ thể được trình bày ở Chương~\ref{chap:hien_thuc}.
+
 \section{Kiến trúc tổng thể}
 \label{sec:kien_truc}
-\dy{Đường quyết định (dưới 200 ms) và đường phân tích (khoảng 1 s); Kafka là log chung. Nguồn: README.md, Hình~\ref{fig:kien_truc}.}
+Hệ thống theo kiến trúc Kappa, trong đó \textbf{Kafka là log chung} cho mọi thành phần
+(Hình~\ref{fig:kien_truc}). Dữ liệu đi theo hai đường với yêu cầu độ trễ khác nhau:
+\begin{itemize}
+  \item \textbf{Đường quyết định, dưới \num{200} ms:} giao dịch từ \texttt{transactions.v1} đi vào
+  job Flink; job ra quyết định và ghi vào \texttt{decisions.v1}, nơi gateway thanh toán đọc kết
+  quả.
+  \item \textbf{Đường phân tích, dưới \num{1} giây đến khi truy vấn được:} ClickHouse đọc mọi topic trực tiếp từ Kafka
+  và lưu lại để Grafana hiển thị và để chấm điểm thực nghiệm.
+\end{itemize}
+Hai đường dùng chung một nguồn dữ liệu, nên không có logic nào bị viết hai lần.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{architecture.pdf}
-\vspace{5mm}
-\caption[Kiến trúc hệ thống]{Kiến trúc hệ thống. \dy{Chú thích hình.}}
+\begin{tikzpicture}[
+  comp/.style={draw, rounded corners=3pt, align=center, font=\small, fill=white,
+    minimum height=1.2cm, text width=2.8cm, execute at begin node={\hyphenpenalty=10000}},
+  topic/.style={draw, font=\footnotesize, minimum width=2.6cm, minimum height=0.55cm,
+    fill=gray!8},
+  inner/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, fill=white,
+    text width=3.3cm, minimum height=1.05cm, execute at begin node={\hyphenpenalty=10000}},
+  arr/.style={-Stealth, thick},
+  dec/.style={-Stealth, very thick, blue!65!black},
+  lab/.style={-Stealth, thick, dashed, orange!80!black},
+  ana/.style={-Stealth, thick, green!45!black}]
+% producers
+\node[comp] (gen) at (0,1.6) {\textbf{Generator}\\\footnotesize phát lại Sparkov\\
+  \footnotesize mã thẻ được băm};
+\node[comp] (gw) at (0,-1.6) {\textbf{Gateway}\\\footnotesize \num{50} thăm dò/s\\
+  \footnotesize chờ \num{200} ms rồi cho qua};
+% kafka
+\node[topic] (tx)  at (4.6,2.0)  {\texttt{transactions.v1}};
+\node[topic] (lb)  at (4.6,1.1)  {\texttt{labels.v1}};
+\node[topic] (dc)  at (4.6,0.2)  {\texttt{decisions.v1}};
+\node[topic] (al)  at (4.6,-0.7) {\texttt{alerts.v1}};
+\node[topic] (dl)  at (4.6,-1.6) {\texttt{dlq.v1}};
+\node[draw, thick, rounded corners=3pt, fit=(tx)(dl), inner sep=6pt,
+  label={[font=\small\bfseries]above:Kafka}] (kafka) {};
+% flink
+\node[inner] (rules) at (9.6,2.15) {\textbf{Luật phát hiện}\\velocity, di chuyển, danh sách đen};
+\node[inner] (model) at (9.6,0.3)  {\textbf{Mô hình}\\hồi quy logistic\\trực tuyến};
+\node[inner] (dec)   at (9.6,-1.6) {\texttt{decide()}\\approve, review,\\decline};
+\node[draw, thick, rounded corners=3pt, fit=(rules)(dec), inner sep=6pt,
+  label={[font=\small\bfseries, align=center]above:Job Flink}] (flink) {};
+\begin{scope}[on background layer]
+  \fill[blue!5, rounded corners=3pt] (flink.south west) rectangle (flink.north east);
+\end{scope}
+\node[font=\scriptsize, align=center, below=2pt] at (flink.south) {trạng thái theo thẻ, checkpoint mỗi \num{10} s};
+% analytics
+\node[comp] (ch) at (4.6,-4.8) {\textbf{ClickHouse}\\\footnotesize Kafka engine,\\
+  \footnotesize MV, view độ trễ};
+\node[comp] (gf) at (9.6,-4.8) {\textbf{Grafana}\\\footnotesize dashboard trực tiếp,\\
+  \footnotesize làm mới \num{1}--\num{2} s};
+% arrows
+\draw[dec] (gen.east) -- (tx.west);
+\draw[lab] ([yshift=-0.3cm]gen.east) -- (lb.west);
+\draw[dec] (gw.north east) -- (tx.west);
+\draw[dec] (dc.west) -- (gw.east);
+\draw[dec] (tx.east) -- (flink.west |- tx.east);
+\draw[lab] (lb.east) -- (flink.west |- lb.east);
+\draw[dec] (flink.west |- dc.east) -- (dc.east);
+\draw[arr] (flink.west |- al.east) -- (al.east);
+\draw[arr, red!70!black] (flink.west |- dl.east) -- (dl.east);
+\draw[ana] (kafka.south) -- node[right, font=\scriptsize] {cả \num{5} topic} (ch.north);
+\draw[ana] (ch.east) -- (gf.west);
+% legend
+\begin{scope}[shift={(-1.2,-6.6)}, font=\scriptsize]
+  \draw[dec] (0,0) -- (0.8,0); \node[anchor=west] at (0.9,0) {đường quyết định: p95 dưới \num{200} ms đến \num{1000} giao dịch/s};
+  \draw[lab] (0,-0.4) -- (0.8,-0.4); \node[anchor=west] at (0.9,-0.4) {nhãn trễ: mô hình học sau \num{7} ngày};
+  \draw[ana] (0,-0.8) -- (0.8,-0.8); \node[anchor=west] at (0.9,-0.8) {đường phân tích: khoảng \num{0.3} s đến khi truy vấn được, cộng chu kỳ làm mới \num{1}--\num{2} s};
+\end{scope}
+\end{tikzpicture}
+\caption[Kiến trúc hệ thống]{Kiến trúc hệ thống. Generator và gateway ghi giao dịch vào Kafka;
+job Flink ra quyết định theo từng thẻ và ghi ngược lại Kafka; ClickHouse nạp mọi topic để
+Grafana hiển thị.}
 \label{fig:kien_truc}
 \end{figure}
 
-\section{Các topic và hợp đồng dữ liệu}
+\section{Các topic và schema contract}
 \label{sec:contracts}
-\dy{transactions.v1, labels.v1, decisions.v1, alerts.v1, dlq.v1; schema đóng băng, thay đổi phá vỡ thì tạo topic *.v2. Nguồn: contracts/, docs/spec.md mục 4.}
+Các thành phần chỉ giao tiếp với nhau qua năm topic Kafka (Bảng~\ref{tab:hop_dong}). Mỗi
+topic có một \textbf{schema contract}: một JSON Schema và một dataclass Python
+tương ứng trong gói \texttt{contracts}. Gói này chỉ dùng thư viện chuẩn, nên cả job Flink,
+generator và gateway đều dùng chung được.
 
-\section{Flink job theo khóa thẻ}
+\begin{table}[H]
+\centering\small
+\caption{Các topic và schema contract}
+\label{tab:hop_dong}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.38\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}@{}}
+\toprule
+Topic & Nội dung chính & Ghi bởi & Đọc bởi\\
+\midrule
+\texttt{transactions.v1} & giao dịch: thẻ, thời điểm, số tiền, cửa hàng, kênh, tọa độ &
+generator, gateway & Flink, ClickHouse\\
+\texttt{labels.v1} & nhãn gian lận, thời điểm nhãn đến & generator & Flink, ClickHouse\\
+\texttt{decisions.v1} & quyết định, điểm, danh sách lý do & Flink & gateway, ClickHouse\\
+\texttt{alerts.v1} & cảnh báo của từng luật kèm chi tiết & Flink & ClickHouse\\
+\texttt{dlq.v1} & bản ghi không hợp lệ và lý do lỗi & Flink & ClickHouse\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Thiết kế contract tuân theo ba nguyên tắc:
+\begin{itemize}
+  \item \textbf{Schema đóng băng.} Mọi thay đổi phá vỡ tương thích phải tạo topic mới
+  (\texttt{*.v2}) thay vì sửa topic cũ, nên các thành phần cũ không bị hỏng.
+  \item \textbf{Kiểm tra tại biên.} Mỗi bản ghi được kiểm tra theo contract ngay khi đọc; bản ghi
+  không hợp lệ được chuyển sang \texttt{dlq.v1} thay vì làm dừng job.
+  \item \textbf{Khóa theo thẻ.} Giao dịch và nhãn dùng \texttt{card\_id} làm khóa Kafka, nên mọi
+  sự kiện của một thẻ giữ đúng thứ tự trong một \textbf{phân vùng} (partition).
+\end{itemize}
+
+\section{Job Flink theo khóa thẻ}
 \label{sec:flink_job}
-\dy{Luồng toán tử, khóa theo card\_id, trạng thái theo thẻ, nối nhãn trễ. Nguồn: flink-job/job/, docs/spec.md mục 6.}
+Hình~\ref{fig:flink_job} mô tả luồng toán tử của job. Hai nguồn, giao dịch và nhãn, được kiểm
+tra contract rồi \textbf{nối lại theo \texttt{card\_id}}, nên giao dịch và nhãn của cùng một
+thẻ luôn được xử lý bởi cùng một toán tử.
 
-\section{Các bộ phát hiện}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  op/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=1cm,
+    text width=2.3cm, fill=white},
+  topic/.style={draw, align=center, font=\footnotesize, minimum height=0.8cm, text width=2.9cm,
+    fill=gray!10},
+  arr/.style={-Stealth, thick},
+  side/.style={-Stealth, thick, dashed, red!70!black}]
+\node[topic] (t) at (0,0.9) {\texttt{transactions.v1}};
+\node[topic] (l) at (0,-0.9) {\texttt{labels.v1}};
+\node[op] (pt) at (3.2,0.9) {Kiểm tra\\contract};
+\node[op] (pl) at (3.2,-0.9) {Kiểm tra\\contract};
+\node[op, text width=3.4cm, minimum height=2.6cm, fill=blue!6] (f) at (7.2,0)
+  {\textbf{FraudFunction}\\[2pt]khóa theo \texttt{card\_id}\\[4pt]
+   giao dịch: luật, mô hình, \texttt{decide()}\\[2pt] nhãn: mô hình học};
+\node[topic] (d) at (11.6,0.9) {\texttt{decisions.v1}};
+\node[topic] (a) at (11.6,-0.9) {\texttt{alerts.v1}};
+\node[topic] (q) at (3.2,-2.6) {\texttt{dlq.v1}};
+\draw[arr] (t) -- (pt);
+\draw[arr] (l) -- (pl);
+\draw[arr] (pt) -- (f.west |- pt);
+\draw[arr] (pl) -- (f.west |- pl);
+\draw[arr] (f.east |- d) -- (d);
+\draw[side] (f.east |- a) -- (a);
+\draw[side] (pl) -- (q);
+\draw[side, preaction={draw=white, line width=3pt, -}] (pt.east) -- ++(0.35,0) |- (q.east);
+\node[font=\scriptsize, red!70!black, anchor=east] at (q.west) {bản ghi lỗi\ };
+\end{tikzpicture}
+\caption[Luồng toán tử của job Flink]{Luồng toán tử của job Flink. Đường nét liền là luồng
+chính; đường nét đứt là các đầu ra phụ. Bản ghi lỗi từ cả hai bước kiểm tra contract đều được
+ghi vào \texttt{dlq.v1}.}
+\label{fig:flink_job}
+\end{figure}
+
+Toán tử trung tâm \texttt{FraudFunction} có hai nhánh xử lý:
+\begin{itemize}
+  \item \textbf{Khi nhận giao dịch:} chạy lần lượt ba luật phát hiện trên trạng thái của thẻ, tính
+  điểm của mô hình, gọi \texttt{decide()}, rồi ghi quyết định ra \texttt{decisions.v1} và các
+  cảnh báo ra \texttt{alerts.v1}.
+  \item \textbf{Khi nhận nhãn:} chuyển nhãn cho mô hình để cập nhật trọng số.
+\end{itemize}
+
+\textbf{Trạng thái và khôi phục.} Mỗi luật phát hiện có một ô trạng thái riêng cho từng thẻ, do
+Flink quản lý. Trạng thái có \textbf{thời hạn \num{24} giờ}: thẻ không hoạt động quá thời hạn
+này sẽ bị xóa trạng thái, nên bộ nhớ không tăng mãi. Flink tạo checkpoint mỗi \num{10} giây
+với ngữ nghĩa \textbf{ít nhất một lần} (at-least-once); sau sự cố, một số quyết định có thể được
+ghi lại và ClickHouse loại bản trùng.
+
+\section{Các luật phát hiện}
 \label{sec:detectors}
-\dy{Velocity, impossible travel, blacklist (Bloom filter); dạng hàm thuần fn(txn, state). Nguồn: flink-job/job/detectors.py.}
+Mỗi luật phát hiện là một \textbf{hàm thuần} (pure function) có dạng
+\[
+  \texttt{detect}(\textit{giao dịch}, \textit{trạng thái}) \rightarrow
+  (\textit{cảnh báo hoặc rỗng}, \textit{trạng thái mới}).
+\]
+Hàm không phụ thuộc Flink: trạng thái được truyền vào và trả ra, còn Flink chỉ lưu giữ nó. Nhờ
+đó, các luật được kiểm thử đơn vị mà không cần cụm. Bảng~\ref{tab:luat} tóm tắt ba luật.
 
-\section{Hàm quyết định decide()}
+\begin{table}[H]
+\centering\small
+\caption{Ba luật phát hiện}
+\label{tab:luat}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.18\textwidth}@{}}
+\toprule
+Luật & Trạng thái lưu cho mỗi thẻ & Điều kiện cảnh báo & Ý nghĩa\\
+\midrule
+\texttt{VELOCITY} & thời điểm các giao dịch trong \num{1} giờ gần nhất & hơn \num{4} giao dịch
+trong \num{1} giờ & thẻ bị dùng dồn dập\\
+\texttt{IMPOSSIBLE\_} \texttt{TRAVEL} & vị trí và thời điểm của giao dịch quẹt thẻ gần nhất & tốc độ di
+chuyển giữa hai lần quẹt vượt \num{900} km/h & thẻ bị sao chép\\
+\texttt{BLACKLIST} & không (Bloom filter dùng chung) & thẻ có trong danh sách đen & thẻ đã bị
+báo cáo\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Tần suất giao dịch} (velocity). \emph{Định nghĩa:} với mỗi giao dịch mới, luật đếm số
+giao dịch của cùng thẻ trong \num{1} giờ gần nhất, tính cả giao dịch hiện tại; nếu số này
+\textbf{lớn hơn \num{4}}, giao dịch hiện tại bị cảnh báo. Ý tưởng là kẻ gian thường tiêu tiền
+dồn dập trước khi thẻ bị khóa. Để đếm, luật lưu thời điểm các giao dịch trong \textbf{cửa sổ trượt} (sliding window)
+\num{1} giờ (Hình~\ref{fig:velocity}). Cửa sổ \num{1} giờ được chọn vì trên dữ liệu Sparkov,
+cửa sổ ngắn như \num{60} giây hầu như không bao giờ đạt ngưỡng.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.85cm, y=1cm]
+  \fill[blue!8] (3,-0.45) rectangle (9.6,0.45);
+  \draw[thick, -Stealth] (0,0) -- (11,0) node[right, font=\footnotesize] {thời gian};
+  \foreach \x in {1.2, 3.6, 5.0, 6.4, 7.8} \node[circle, fill=blue!60!black, inner sep=2pt] at (\x,0) {};
+  \node[circle, fill=red!70!black, inner sep=2.6pt] (now) at (9.6,0) {};
+  \node[font=\scriptsize, red!70!black, above=3pt] at (now) {giao dịch thứ 5};
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick] (3,-0.6) --
+    node[below=6pt, font=\footnotesize] {cửa sổ \num{1} giờ: \num{5} giao dịch $>$ \num{4},
+    sinh cảnh báo} (9.6,-0.6);
+  \node[font=\scriptsize, gray, above=3pt] at (1.2,0) {đã ra khỏi cửa sổ};
+\end{tikzpicture}
+\caption[Luật velocity với cửa sổ trượt \num{1} giờ]{Luật velocity: chỉ các giao dịch trong
+\num{1} giờ gần nhất được đếm; giao dịch thứ năm trong cửa sổ kích hoạt cảnh báo.}
+\label{fig:velocity}
+\end{figure}
+
+\textbf{Di chuyển bất khả thi (impossible travel).} \emph{Định nghĩa:} với mỗi giao dịch quẹt
+thẻ trực tiếp, luật tính tốc độ di chuyển cần thiết từ vị trí của lần quẹt thẻ trước đó,
+bằng khoảng cách chia cho khoảng thời gian giữa hai lần; nếu tốc độ \textbf{lớn hơn
+\num{900} km/h}, giao dịch bị cảnh báo. Ý tưởng là một người không thể có mặt ở hai nơi quá xa
+nhau trong thời gian quá ngắn, nên rất có thể thẻ đã bị sao chép. Luật chỉ xét giao dịch quẹt
+thẻ trực tiếp, vì giao dịch trực
+tuyến không gắn với vị trí của chủ thẻ. Khoảng cách giữa hai lần quẹt được tính theo công thức
+haversine trên mặt cầu; ngưỡng \num{900} km/h tương ứng tốc độ của máy bay thương mại. Một giao dịch đến sai thứ tự không được thay thế vị trí mới hơn trong
+trạng thái.
+
+\textbf{Danh sách đen (blacklist).} \emph{Định nghĩa:} giao dịch bị cảnh báo nếu mã thẻ
+\textbf{nằm trong danh sách các thẻ đã bị báo cáo} là bị mất hoặc bị đánh cắp. Danh sách đen
+được thiết kế cho khoảng một triệu thẻ, nên nhóm dùng
+\textbf{Bloom filter} (Mục~\ref{sec:bloom}) với \num{9585058} bit và \num{7} hàm băm, chiếm
+khoảng \num{1.2} MB. Bảy vị trí bit được sinh từ một giá trị SHA-256 bằng kỹ thuật \textbf{băm kép} (double hashing).
+Danh sách được nạp từ tệp khi toán tử khởi động.
+
+\section{Mô hình học máy}
+\label{sec:mo_hinh}
+Mô hình là \textbf{hồi quy logistic học trực tuyến} (Mục~\ref{sec:logreg}), viết hoàn toàn bằng
+thư viện chuẩn của Python. Bảng~\ref{tab:dac_trung} liệt kê bảy đặc trưng được trích từ mỗi giao
+dịch; đặc trưng số được chuẩn hóa bằng trung bình và phương sai chạy (thuật toán Welford), còn
+đặc trưng phân loại được mã hóa one-hot.
+
+\begin{table}[H]
+\centering\small
+\caption{Các đặc trưng của mô hình}
+\label{tab:dac_trung}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.62\textwidth}@{}}
+\toprule
+Đặc trưng & Ý nghĩa\\
+\midrule
+\texttt{amount\_log} & $\log(1 + \textit{số tiền})$, giảm ảnh hưởng của các giao dịch rất lớn\\
+\texttt{hour} & giờ trong ngày của giao dịch\\
+\texttt{day\_of\_week} & ngày trong tuần\\
+\texttt{category} & loại cửa hàng (one-hot)\\
+\texttt{is\_online} & \num{1} nếu giao dịch trực tuyến, \num{0} nếu quẹt thẻ trực tiếp\\
+\texttt{lat}, \texttt{lon} & tọa độ cửa hàng\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Các siêu tham số được cố định như sau:
+\begin{itemize}
+  \item tốc độ học của trọng số $\eta = \num{0.05}$ và của hệ số chặn $\eta_b = \num{0.01}$;
+  \item hệ số điều chuẩn $L_2$ là $\lambda = 10^{-4}$;
+  \item \textbf{hệ số chặn khởi tạo bằng $-4$}, tương ứng xác suất ban đầu khoảng \num{1.8}\%, gần
+  tỉ lệ gian lận thấp của dữ liệu;
+  \item bộ đệm đặc trưng chờ nhãn giữ tối đa \textbf{\num{50000}} giao dịch theo thứ tự vào trước
+  ra trước; nếu nhãn chưa đến khi bộ đệm đầy, giao dịch cũ nhất bị bỏ.
+\end{itemize}
+
+Mô hình và bộ đệm là biến toàn cục trong tiến trình Python của mỗi TaskManager, \emph{không} nằm
+trong trạng thái do Flink quản lý. Lựa chọn này giữ mã mô hình độc lập với Flink và dễ kiểm thử;
+đổi lại, \textbf{mô hình học lại từ đầu khi TaskManager khởi động lại}. Ngoài ra, các đặc trưng chỉ
+lấy từ từng giao dịch, chưa có lịch sử chi tiêu theo thẻ.
+
+\section{Hàm quyết định}
 \label{sec:decide}
-\dy{Kết hợp cảnh báo luật và điểm mô hình; ngưỡng review 0,10 và decline 0,65 (D19). Nguồn: flink-job/job/decision.py.}
+Hàm \texttt{decide()} kết hợp cảnh báo của các luật với điểm rủi ro của mô hình theo cây quyết
+định ở Hình~\ref{fig:decide}.
 
-\section{Các lựa chọn thiết kế và sai lệch}
-\label{sec:sai_lech_thiet_ke}
-\dy{D14 mô hình ngoài Flink state; D17 ngưỡng velocity và impossible travel; D18 bỏ watermark; D20 blacklist chỉ gửi review. Nguồn: docs/spec.md mục 9.}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  q/.style={draw, diamond, aspect=2.4, align=center, font=\footnotesize, inner sep=1pt,
+    fill=yellow!10},
+  r/.style={draw, rounded corners=3pt, font=\footnotesize\bfseries, minimum width=2cm,
+    minimum height=0.8cm},
+  arr/.style={-Stealth, thick}]
+\node[draw, rounded corners=2pt, font=\footnotesize, align=center] (in) at (0,0)
+  {cảnh báo luật\\+ điểm mô hình};
+\node[q] (q1) at (0,-1.8) {điểm $\ge \num{0.65}$?};
+\node[q] (q2) at (0,-3.9) {có cảnh báo hoặc\\điểm $\ge \num{0.10}$?};
+\node[r, red!70!black] (dec) at (4.5,-1.8) {decline};
+\node[r, orange!85!black] (rev) at (4.5,-3.9) {review};
+\node[r, green!45!black] (app) at (0,-5.9) {approve};
+\draw[arr] (in) -- (q1);
+\draw[arr] (q1) -- node[above, font=\scriptsize] {có} (dec);
+\draw[arr] (q1) -- node[right, font=\scriptsize] {không} (q2);
+\draw[arr] (q2) -- node[above, font=\scriptsize] {có} (rev);
+\draw[arr] (q2) -- node[right, font=\scriptsize] {không} (app);
+\end{tikzpicture}
+\caption[Cây quyết định của \texttt{decide()}]{Cây quyết định của \texttt{decide()}. Không luật
+nào tự từ chối giao dịch; chỉ điểm mô hình rất cao mới dẫn đến \texttt{decline}.}
+\label{fig:decide}
+\end{figure}
+
+Hai ngưỡng được chọn bằng một lượt chạy offline trên toàn bộ tập fraudTrain, với nhãn trễ
+\num{7} ngày và bỏ qua tuần đầu tiên khi mô hình chưa có nhãn (PR-AUC \num{0.245}). Vì bỏ tuần đầu,
+các chỉ số dưới đây cao hơn một chút so với kết quả E3 trong hệ thống (Mục~\ref{sec:e3}):
+\begin{itemize}
+  \item \textbf{Ngưỡng \texttt{review} \num{0.10}} cho F1 cao nhất (\num{0.344}), với precision
+  \num{0.32} và recall \num{0.38}.
+  \item \textbf{Ngưỡng \texttt{decline} \num{0.65}} cho precision cao nhất (\num{0.68}); trên
+  ngưỡng này precision lại giảm, nên ngưỡng cao hơn không mang lại lợi ích.
+\end{itemize}
+Quyết định luôn ghi kèm điểm và danh sách lý do (tên các luật đã kích hoạt, hoặc điểm mô hình
+cao), để chuyên viên kiểm tra biết vì sao giao dịch bị gắn cờ.
+
+\section{Các lựa chọn thiết kế}
+\label{sec:lua_chon}
+Trong quá trình xây dựng, nhóm đưa ra một số lựa chọn có ảnh hưởng đáng kể đến hệ thống:
+\begin{itemize}
+  \item \textbf{Không dùng watermark.} Job không có cửa sổ hay bộ hẹn giờ theo event time, nên
+  watermark không thay đổi quyết định nào; các luật đọc trực tiếp event time của từng giao
+  dịch. Bỏ watermark loại được hai toán tử Python trên mỗi bản ghi và \emph{tăng thông lượng từ
+  \num{2222} lên \num{3514} quyết định mỗi giây} (đo trên \num{200000} dòng đầu của fraudTrain, một
+  TaskManager, nhãn chạy song song; con số này cao hơn thông lượng duy trì \num{3000}--\num{3300}
+  quyết định mỗi giây đo ở E1, có thể do điều kiện đo khác nhau).
+  \item \textbf{Mô hình nằm ngoài trạng thái của Flink} (Mục~\ref{sec:mo_hinh}).
+  \item \textbf{Không luật nào tự từ chối giao dịch.} Di chuyển bất khả thi có precision chỉ
+  khoảng \num{1}\% trên dữ liệu Sparkov, còn danh sách đen có precision gần tỉ lệ nền; vì vậy cả
+  ba luật chỉ chuyển giao dịch sang kiểm tra thủ công.
+  \item \textbf{Ghi ít nhất một lần thay vì đúng một lần} (Mục~\ref{sec:flink_job}). Ghi theo giao dịch (exactly-once) sẽ
+  giữ mọi quyết định đến checkpoint kế tiếp, tức tới \num{10} giây, vượt xa ngân sách
+  \num{200} ms. Bản ghi trùng được xử lý ở phía ClickHouse.
+  \item \textbf{Quyết định không có khóa Kafka.} PyFlink không hỗ trợ đơn giản việc đặt khóa theo
+  từng bản ghi khi ghi chuỗi, nên các consumer đọc mọi phân vùng của \texttt{decisions.v1}.
+\end{itemize}

@@ -3,20 +3,136 @@
 
 \section{Lý do chọn đề tài}
 \label{sec:ly_do}
-\dy{Vì sao gian lận thẻ cần quyết định trước khi giao dịch được chấp nhận, tức dưới 200 ms; xử lý theo lô phát hiện quá muộn. Nguồn: README.md, docs/spec.md mục 1.}
+Mỗi khi chủ thẻ thực hiện thanh toán, ngân hàng phát hành phải quyết định chấp nhận hay từ
+chối giao dịch trước khi máy POS trả kết quả, trong khoảng thời gian chỉ \textbf{vài trăm mili
+giây}. Các hệ thống \textbf{xử lý theo lô} (batch processing), vốn tổng hợp dữ liệu và chạy
+định kỳ vào ban đêm, vẫn có thể phát hiện một thẻ bị đánh cắp; tuy nhiên đến lúc đó, kẻ gian
+đã có cả một ngày để thực hiện nhiều giao dịch. Hình~\ref{fig:lo_va_luong} minh họa sự khác
+biệt này trên cùng một chiếc thẻ.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.75cm, y=1cm,
+  bad/.style={red!70!black}, ok/.style={green!45!black}]
+  \draw[thick, -Stealth] (0,0) -- (13.6,0);
+  \draw[thick] (9.4,-0.15) -- (9.6,0.15) (9.6,-0.15) -- (9.8,0.15);
+  \foreach \x/\t in {0/09:00, 2.2/09:30, 4.4/10:30, 6.6/12:00, 11.6/06:00 hôm sau}
+    \node[font=\scriptsize, below] at (\x,-0.15) {\t};
+  \node[circle, fill=black, inner sep=2.5pt,
+    label={[font=\small]above left:thẻ bị đánh cắp}] at (0,0) {};
+  \foreach \x in {0.7, 1.2, 2.0, 3.0, 3.9, 4.9, 5.8, 7.0, 7.9, 8.8}
+    \draw[bad, very thick] (\x,0) -- (\x,0.6);
+  \node[bad, font=\small, above] at (4.8,0.7) {các giao dịch gian lận nối tiếp nhau};
+  \node[bad, draw, very thick, rounded corners, font=\small, align=center]
+    (batch) at (11.6,1.9) {\textbf{Xử lý theo lô}: báo cáo\\ban đêm mới gắn cờ thẻ};
+  \draw[bad, -Stealth, thick] (batch) -- (11.6,0.1);
+  \node[bad, font=\small\bfseries] at (11.6,-1.05) {quá muộn: hàng chục giao dịch đã qua};
+  \node[ok, draw, very thick, rounded corners, font=\small, align=center]
+    (stream) at (1.6,-1.9) {\textbf{Xử lý luồng}: từ chối\\ngay giao dịch đầu tiên};
+  \draw[ok, -Stealth, thick] (stream) -- (0.7,-0.1);
+\end{tikzpicture}
+\caption[Xử lý theo lô và xử lý luồng trên cùng một thẻ bị đánh cắp]{Cùng một quy tắc phát
+hiện, nhưng thời điểm áp dụng khác nhau. Mốc thời gian chỉ mang tính minh họa.}
+\label{fig:lo_va_luong}
+\end{figure}
+
+Để ngăn chặn ngay giao dịch gian lận đầu tiên, hệ thống cần đánh giá từng giao dịch
+\emph{ngay khi giao dịch đó phát sinh}. Đây chính là bài toán mà \textbf{xử lý luồng} (stream
+processing) hướng đến giải quyết.
+
+Trên cơ sở đó, đề tài xây dựng một nguyên mẫu phát hiện gian lận theo \textbf{kiến trúc
+Kappa}~\cite{kreps2014kappa}. Trong kiến trúc này, mọi sự kiện được ghi vào một \textbf{log sự kiện
+dùng chung} (shared log) trên Kafka, một job Apache Flink duy nhất đưa ra quyết định, và
+cũng chính log đó cung cấp dữ liệu cho tầng phân tích. Mục đích của nhóm là kiểm chứng,
+bằng số liệu đo đạc thực tế, mức độ trễ, thông lượng và chất lượng phát hiện mà kiến trúc này đạt
+được khi triển khai trên phần cứng hạn chế.
 
 \section{Mục tiêu}
 \label{sec:muc_tieu}
-\dy{Độ trễ quyết định p95 dưới 200 ms; thông lượng 10k sự kiện/s; chạy trên một máy laptop. Nguồn: docs/spec.md mục 1.}
+Đề tài đặt ra các mục tiêu định lượng sau:
+\begin{itemize}
+  \item \textbf{Độ trễ} (latency): \textbf{phân vị} (percentile) thứ 95, viết tắt \acrshort{p95}, của độ trễ quyết định
+  \textbf{nhỏ hơn \num{200} ms}. Độ trễ quyết định được tính từ lúc giao dịch được gửi
+  (\texttt{produced\_at}) đến lúc job ra quyết định (\texttt{decided\_at}).
+  \item \textbf{Thông lượng} (throughput): xử lý \textbf{\num{10000} giao dịch đầu vào mỗi giây}.
+  \item \textbf{Chất lượng phát hiện:} đo precision, recall và PR-AUC (định nghĩa ở
+  Mục~\ref{sec:do_do}) của các luật và của
+  mô hình so với nhãn thật.
+\end{itemize}
+Các mục tiêu trên phải đạt được trong một \emph{ràng buộc} về phần cứng: toàn bộ hệ thống
+chạy trên \textbf{một máy laptop}, trong Docker Desktop có \textbf{\num{8} GB} bộ nhớ.
+
+Với mỗi giao dịch, hệ thống đưa ra một trong ba quyết định: \texttt{approve} (chấp nhận),
+\texttt{review} (chuyển kiểm tra thủ công) hoặc \texttt{decline} (từ chối).
 
 \section{Phạm vi}
 \label{sec:pham_vi}
-\dy{Dữ liệu Sparkov (fraudTrain.csv), nhãn trễ 7 ngày, một máy Docker Desktop 8 GB; những gì không làm (không HA, không hệ thống thanh toán thật).}
+Đề tài sử dụng tập dữ liệu tổng hợp \textbf{Sparkov}~\cite{sparkov2020kaggle} (\texttt{fraudTrain.csv}) gồm
+\num{1296675} giao dịch, trong đó chỉ \textbf{\num{0.58}\%} là giao dịch gian lận. Nhãn gian
+lận được đưa vào hệ thống \textbf{trễ \num{7} ngày}, gọi là \textbf{nhãn trễ} (delayed label), theo thời gian sự kiện (event time), nhằm
+phản ánh thực tế rằng chủ thẻ thường chỉ phát hiện và báo cáo gian lận sau vài ngày. Vì là
+dữ liệu tổng hợp, Sparkov có hai hạn chế cần lưu ý khi diễn giải kết quả: tọa độ cửa hàng
+không phản ánh di chuyển thật của chủ thẻ, và dữ liệu không có ngày báo mất thẻ.
+
+Các nội dung sau \emph{nằm ngoài phạm vi} của đề tài:
+\begin{itemize}
+  \item tính sẵn sàng cao (high availability), vì Kafka, Flink và ClickHouse đều chỉ chạy một
+  nút;
+  \item tích hợp với hệ thống thanh toán thật, vì gateway chỉ mô phỏng phía máy POS;
+  \item mã hóa đường truyền (TLS), xác thực SASL và kho quản lý bí mật.
+\end{itemize}
 
 \section{Đóng góp}
 \label{sec:dong_gop}
-\dy{Liệt kê ngắn: pipeline chạy được end-to-end, bộ thực nghiệm E1--E4 tái lập được, các sai lệch so với tài liệu nhóm có số liệu kèm theo.}
+Đề tài có ba đóng góp chính:
+\begin{itemize}
+  \item \textbf{Một hệ thống hoàn chỉnh:} luồng xử lý từ đầu đến cuối gồm Kafka, Flink,
+  ClickHouse và Grafana, khởi chạy bằng \texttt{make env} và \texttt{make up} sau khi tải dữ
+  liệu, với các schema contract được kiểm thử tự động (Chương~\ref{chap:thiet_ke}
+  và~\ref{chap:hien_thuc}).
+  \item \textbf{Bốn thực nghiệm tái lập được:} E1--E4 đánh giá thông lượng, độ trễ, chất lượng
+  phát hiện và hiệu quả của các luật cùng Bloom filter (Chương~\ref{chap:danh_gia} và
+  Phụ lục~\ref{app:tai_lap}).
+  \item \textbf{Các bài học thực nghiệm có số đo kèm theo:} giới hạn của PyFlink khi cần độ
+  trễ thấp và thông lượng cao, cùng mức độ phù hợp của các luật phát hiện trên dữ liệu
+  tổng hợp Sparkov (Chương~\ref{chap:danh_gia}).
+\end{itemize}
+
+\section{Phân công công việc}
+\label{sec:phan_cong}
+Bảng~\ref{tab:phan_cong} trình bày phân công công việc giữa ba thành viên của nhóm.
+
+\begin{table}[H]
+\centering\small
+\caption{Phân công công việc}
+\label{tab:phan_cong}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.42\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}@{}}
+\toprule
+Thành viên & Phần hệ thống & Chương báo cáo\\
+\midrule
+Kha Sang & hạ tầng Docker Compose, schema contract, generator, ClickHouse, Grafana, công cụ
+thực nghiệm; thực nghiệm E1 & Tóm tắt, 1, 5, phụ lục\\
+Nguyễn Văn Tâm & các luật phát hiện, hàm \texttt{decide()}, gateway; thực nghiệm E2, E4 & 2, 4\\
+Lê Đức Phương & mô hình học trực tuyến; thực nghiệm E3 và tổng hợp kết quả E1--E4 & 3, 6, 7\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Cấu trúc báo cáo}
 \label{sec:cau_truc}
-\dy{Một câu cho mỗi chương 2--7 và phụ lục.}
+Phần còn lại của báo cáo được tổ chức như sau:
+\begin{itemize}
+  \item \textbf{Chương~\ref{chap:tong_quan}} so sánh xử lý theo lô với xử lý luồng, kiến trúc
+  Lambda với Kappa, đồng thời điểm qua các hệ xử lý luồng và các hệ thống phát hiện gian lận
+  liên quan.
+  \item \textbf{Chương~\ref{chap:co_so}} trình bày cơ sở lý thuyết: thời gian sự kiện, trạng
+  thái theo khóa và checkpoint, Bloom filter, hồi quy logistic trực tuyến, học với nhãn trễ
+  và các độ đo đánh giá.
+  \item \textbf{Chương~\ref{chap:thiet_ke}} mô tả kiến trúc hệ thống, các topic, job Flink,
+  các luật phát hiện và hàm quyết định.
+  \item \textbf{Chương~\ref{chap:hien_thuc}} trình bày phần hiện thực: Docker Compose, bộ sinh
+  dữ liệu, ClickHouse, Grafana, gateway, công cụ thực nghiệm, kiểm thử và bảo mật.
+  \item \textbf{Chương~\ref{chap:danh_gia}} báo cáo kết quả của bốn thực nghiệm E1--E4.
+  \item \textbf{Chương~\ref{chap:ket_luan}} tổng kết kết quả và đề xuất hướng phát triển.
+  \item \textbf{Phụ lục~\ref{app:tai_lap}} cung cấp các lệnh để tái lập thực nghiệm.
+\end{itemize}

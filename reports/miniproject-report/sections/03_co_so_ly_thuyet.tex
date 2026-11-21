@@ -5,26 +5,65 @@
 \label{sec:flink_khai_niem}
 Trong xử lý luồng, \textbf{thời gian sự kiện} (event time) là lúc sự việc xảy ra,
 còn \textbf{thời gian xử lý} (processing time) là lúc hệ thống nhận và xử lý sự kiện.
-Hai mốc này có thể lệch nhau do thiết bị ngoại tuyến, mạng hoặc hàng đợi. Hệ thống dùng
-watermark để ước lượng mức thời gian sự kiện đã nhận đủ dữ liệu; watermark giúp đóng cửa sổ
-thời gian nhưng không bảo đảm tuyệt đối rằng sẽ không còn dữ liệu đến muộn
+Hai mốc này có thể lệch nhau do thiết bị ngoại tuyến, mạng hoặc hàng đợi. Hình~\ref{fig:time_skew} minh họa độ lệch này. Hệ thống dùng
+\textbf{watermark} để ước lượng mức thời gian sự kiện đã nhận đủ dữ liệu; watermark giúp đóng cửa sổ
+thời gian nhưng \emph{không bảo đảm tuyệt đối} rằng sẽ không còn dữ liệu đến muộn
 \cite{akidau2015dataflow}.
 
-Với trạng thái theo khóa (keyed state), bộ xử lý chia luồng theo khóa, chẳng hạn mã thẻ,
+\begin{figure}[H]
+\centering
+\resizebox{0.45\textwidth}{!}{\input{../seminar-slides/figures/time-skew}}
+\caption[Thời gian sự kiện và thời gian xử lý]{Thời gian sự kiện (trục ngang) và thời gian
+xử lý (trục dọc). Đường chéo là trường hợp lý tưởng; khoảng cách thẳng đứng đến đường thực tế
+là độ lệch (skew). Một thiết bị ngoại tuyến có thể gửi sự kiện trễ hàng giờ.}
+\label{fig:time_skew}
+\end{figure}
+
+Hình~\ref{fig:watermark} minh họa cách watermark tiến lên và đóng một cửa sổ thời gian,
+cùng với trường hợp một sự kiện đến muộn hơn watermark.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.9\textwidth}{!}{\input{../seminar-slides/figures/watermark}}
+\caption[Watermark và sự kiện đến muộn]{Watermark với độ lệch thứ tự tối đa \num{5} giây:
+watermark bằng event time lớn nhất đã thấy trừ \num{5} giây. Khi watermark vượt \num{5} s,
+cửa sổ $[0, 5)$ đóng; sự kiện \num{3} s đến sau đó bị xem là đến muộn.}
+\label{fig:watermark}
+\end{figure}
+
+Hệ thống của đề tài không dùng cửa sổ thời gian nên không cần watermark
+(Mục~\ref{sec:lua_chon}). Tuy vậy, khái niệm event time vẫn là trung tâm, vì nhãn trễ và các luật
+phát hiện đều tính theo event time của giao dịch.
+
+Với \textbf{trạng thái theo khóa} (keyed state), bộ xử lý chia luồng theo khóa, chẳng hạn mã thẻ,
 rồi giữ trạng thái của từng khóa cạnh toán tử. Một giao dịch mới có thể tra lịch sử của
 chính thẻ đó mà không cần gọi cơ sở dữ liệu ngoài. Trạng thái này phải có thời hạn lưu trữ
-để số khóa không hoạt động không làm bộ nhớ tăng mãi. Khi máy lỗi, checkpoint ghi nhất
+để số khóa không hoạt động không làm bộ nhớ tăng mãi. Khi máy lỗi, \textbf{checkpoint} ghi nhất
 quán trạng thái toán tử và vị trí đọc nguồn; khôi phục từ checkpoint rồi phát lại log cho
 phép trạng thái tiếp tục tương ứng với dữ liệu đã đọc \cite{carbone2015snapshots}.
 
 \section{Bloom filter}
 \label{sec:bloom}
-Bloom filter là cấu trúc xác suất để kiểm tra một phần tử có thể thuộc tập hợp hay chắc
-chắn không thuộc tập hợp. Cấu trúc gồm mảng $m$ bit và $k$ hàm băm độc lập. Khi thêm một
+\textbf{Bloom filter} là cấu trúc dữ liệu xác suất dùng để kiểm tra một phần tử \emph{có thể
+thuộc} tập hợp hay \emph{chắc chắn không thuộc} tập hợp. Cấu trúc gồm mảng $m$ bit và $k$ hàm băm độc lập. Khi thêm một
 phần tử, cấu trúc đặt $k$ bit tương ứng thành 1. Khi tra cứu, chỉ cần một bit bằng 0 là
 phần tử chắc chắn chưa được thêm; nếu tất cả bit đều bằng 1 thì phần tử có thể đã được
-thêm. Va chạm có thể gây dương tính giả, nhưng cấu trúc chuẩn không có âm tính giả
+thêm. Va chạm có thể gây dương tính giả, nhưng cấu trúc chuẩn \textbf{không có âm tính giả}
 \cite{bloom1970space}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.9cm, y=0.9cm]
+  \foreach \i in {0,1,4,6,7} \node[draw, minimum size=8mm, fill=blue!18] at (\i,0) {1};
+  \foreach \i in {2,3,5} \node[draw, minimum size=8mm, fill=white] at (\i,0) {0};
+  \foreach \i in {0,...,7} \node[font=\scriptsize] at (\i,-0.75) {\i};
+  \node[font=\small, anchor=east] at (-0.7,0) {mảng bit};
+\end{tikzpicture}
+\caption[Ví dụ Bloom filter với \num{8} bit]{Bloom filter \num{8} bit với ba hàm băm. Thêm A
+đặt các bit $\{1,4,6\}$, thêm B đặt $\{0,4,7\}$. Truy vấn C kiểm tra $\{1,4,7\}$: cả ba bit
+đều bằng 1 dù C chưa từng được thêm, đây là một \emph{dương tính giả}.}
+\label{fig:bloom_vi_du}
+\end{figure}
 
 Với $n$ phần tử đã thêm, xác suất dương tính giả xấp xỉ
 \begin{equation}
@@ -38,12 +77,12 @@ Với $n$ phần tử đã thêm, xác suất dương tính giả xấp xỉ
   \label{eq:bloom_size}
 \end{equation}
 Với $n=\num{1000000}$ và $p=1\%$, kết quả là khoảng \num{9585058} bit, tương đương
-\num{1.2} MB, và $k_{\mathrm{opt}}\approx\num{6.64}$, nên chọn 7 hàm băm. Đây là cấu
-hình mục tiêu của blacklist trong dự án; E4 đo FPR \num{0.994}\% ở \num{999381} phần tử.
+\num{1.2} MB, và $k_{\mathrm{opt}}\approx\num{6.64}$, nên chọn 7 hàm băm. Đây cũng là cấu hình danh
+sách đen của hệ thống (Mục~\ref{sec:detectors}).
 
 \section{Hồi quy logistic trực tuyến với SGD}
 \label{sec:logreg}
-Mô hình hồi quy logistic ánh xạ vector đặc trưng $x$ thành xác suất gian lận
+Mô hình \textbf{hồi quy logistic} ánh xạ vector đặc trưng $x$ thành xác suất gian lận
 \begin{equation}
   P(y=1\mid x)=\sigma(w^Tx+b),
   \qquad \sigma(z)=\frac{1}{1+e^{-z}}.
@@ -56,33 +95,38 @@ $L_2$:
   \qquad b \leftarrow b-\eta_b(\hat y-y).
   \label{eq:sgd}
 \end{equation}
-Trong hiện thực của dự án, các đặc trưng số được chuẩn hóa bằng thống kê chạy Welford,
-đặc trưng chuỗi được one-hot, và mô hình học bằng một bước stochastic gradient descent
-(SGD) cho mỗi nhãn. Hệ số chặn bắt đầu ở $-4$ để phản ánh tỷ lệ gian lận thấp. Mô hình
-dùng thư viện chuẩn Python; River bị loại vì import phần mở rộng SciPy/pybind11 có thể
-deadlock trong PyFlink thread mode (D16).
+Mỗi nhãn chỉ được dùng cho đúng một bước cập nhật, nên chi phí học không phụ thuộc vào kích
+thước dữ liệu đã thấy. Các đặc trưng và siêu tham số cụ thể được trình bày ở
+Mục~\ref{sec:mo_hinh}.
 
 \section{Học với nhãn trễ}
 \label{sec:nhan_tre}
-Mô hình phải chấm điểm giao dịch trước khi biết giao dịch đó có gian lận hay không. Bộ sinh
-dữ liệu phát nhãn trễ \num{7} ngày theo event time. Khi giao dịch đến, mô hình lưu đặc trưng theo
-\texttt{transaction\_id} trong bộ đệm FIFO tối đa \num{50000} phần tử; khi nhãn đến, nó lấy đặc
-trưng tương ứng và cập nhật trọng số. Bộ đệm bị giới hạn để kiểm soát bộ nhớ, nên bản ghi
-cũ nhất sẽ bị bỏ nếu nhãn chưa đến trước khi bộ đệm đầy.
-
-Mô hình hiện là biến toàn cục trong tiến trình Python của TaskManager, không thuộc
-Flink-managed state. Vì vậy, khởi động lại TaskManager làm mất trọng số và bộ đệm đang có;
-E3 không gặp lần khởi động lại nào. Khi đánh giá E3, tuần đầu tiên chưa nhận nhãn vẫn được
-tính vào kết quả, khiến điểm PR-AUC thấp hơn lượt tinh chỉnh offline chỉ chấm phần sau thời
-gian khởi động.
+Mô hình phải chấm điểm giao dịch \textbf{trước khi biết} giao dịch đó có gian lận hay không. Trong thực tế, nhãn chỉ có khi chủ thẻ báo cáo, thường sau nhiều ngày; đây là bài toán học với
+nhãn trễ và trôi khái niệm đã được nghiên cứu trong phát hiện gian lận
+thẻ~\cite{dalpozzolo2018realistic}. Trong đề tài, generator phát nhãn trễ \num{7} ngày theo event
+time. Vì vậy, khi giao dịch đến, mô hình phải lưu lại đặc trưng của nó; khi nhãn đến sau đó, mô hình
+lấy lại đặc trưng tương ứng và cập nhật trọng số. Bộ đệm này cần được giới hạn để kiểm soát bộ
+nhớ, chấp nhận bỏ qua những giao dịch có nhãn đến quá muộn.
 
 \section{Các độ đo đánh giá}
 \label{sec:do_do}
-\textbf{Độ chính xác dương} (precision) là tỷ lệ cảnh báo đúng trong các giao dịch bị gắn
-cờ; \textbf{độ bao phủ} (recall) là tỷ lệ gian lận được phát hiện. F1 là trung bình điều
-hòa của precision và recall. ROC-AUC đo khả năng xếp hạng hai lớp qua các ngưỡng, còn
-PR-AUC là diện tích dưới đường precision--recall. Với dữ liệu fraudTrain chỉ có
-\num{0.58}\% giao dịch gian lận, mô hình luôn dự đoán ``không gian lận'' vẫn đạt độ chính
-xác tổng thể xấp xỉ \num{99.42}\%; do đó accuracy che khuất hiệu quả trên lớp hiếm. PR-AUC thể hiện rõ hơn
-sự đánh đổi giữa precision và recall trong trường hợp mất cân bằng này
+Báo cáo dùng các độ đo sau để đánh giá chất lượng phát hiện, trong đó lớp dương là giao dịch
+gian lận:
+\begin{itemize}
+  \item \textbf{Độ chính xác dương} (precision): tỉ lệ giao dịch thực sự gian lận trong số các
+  giao dịch bị gắn cờ. Precision thấp nghĩa là nhiều khách hàng hợp lệ bị làm phiền.
+  \item \textbf{Độ bao phủ} (recall): tỉ lệ giao dịch gian lận được phát hiện. Recall thấp
+  nghĩa là nhiều gian lận lọt qua.
+  \item \textbf{F1}: trung bình điều hòa của precision và recall, dùng khi cần một con số cân
+  bằng cả hai.
+  \item \textbf{Tỉ lệ dương tính giả} (FPR): tỉ lệ giao dịch hợp lệ bị gắn cờ nhầm.
+  \item \textbf{ROC-AUC}: khả năng mô hình xếp giao dịch gian lận cao hơn giao dịch hợp lệ, xét
+  trên mọi ngưỡng.
+  \item \textbf{PR-AUC}: diện tích dưới đường precision--recall. Với một bộ phân loại ngẫu
+  nhiên, PR-AUC bằng tỉ lệ lớp dương.
+\end{itemize}
+Với dữ liệu fraudTrain chỉ có \num{0.58}\% giao dịch gian lận, một mô hình luôn dự đoán
+``không gian lận'' vẫn đạt độ chính xác tổng thể (accuracy) khoảng \num{99.42}\%. Do đó
+\textbf{accuracy che khuất hiệu quả trên lớp hiếm}, và báo cáo ưu tiên PR-AUC, vì độ đo này thể
+hiện rõ hơn sự đánh đổi giữa precision và recall khi dữ liệu mất cân bằng
 \cite{saito2015precisionrecall}.

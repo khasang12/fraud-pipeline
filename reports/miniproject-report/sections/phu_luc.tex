@@ -1,56 +1,51 @@
 \appendix
-\fancyfoot{}
-\fancyfoot[L]{\footnotesize Báo cáo Mini-project}
-\fancyfoot[R]{\footnotesize Trang {\thepage}/\pageref{LastPage}}
-
-\chapter{Các sai lệch so với tài liệu nhóm}
-\label{app:sai_lech}
-\thispagestyle{fancy}
-\dy{Tóm tắt bảng ở docs/spec.md mục 9; mỗi dòng một câu.}
-
-\begin{longtable}{p{0.08\textwidth}p{0.42\textwidth}p{0.4\textwidth}}
-\caption{Tóm tắt các sai lệch D1--D20}\label{tab:sai_lech}\\
-\toprule
-\textbf{Mã} & \textbf{Thay đổi} & \textbf{Lý do} \\
-\midrule
-\endfirsthead
-\toprule
-\textbf{Mã} & \textbf{Thay đổi} & \textbf{Lý do} \\
-\midrule
-\endhead
-\bottomrule
-\endfoot
-D1  & \dy{HMAC cho card\_id} & \dy{} \\
-D2  & \dy{Nhãn cho mọi giao dịch} & \dy{} \\
-D3  & \dy{Tiền tố demo-} & \dy{} \\
-D4  & \dy{make lag thay panel lag} & \dy{} \\
-D5  & \dy{kafka\_flush\_interval\_ms} & \dy{} \\
-D6  & \dy{decision\_latency qua join} & \dy{} \\
-D7  & \dy{Schema dlq.v1} & \dy{} \\
-D8  & \dy{PyFlink thread mode} & \dy{} \\
-D9  & \dy{Thêm zstd-jni} & \dy{} \\
-D10 & \dy{Không có Kafka key} & \dy{} \\
-D11 & \dy{MV dùng *OrNull} & \dy{} \\
-D12 & \dy{Ghim ==, không hash} & \dy{} \\
-D13 & \dy{Tài nguyên cho 8 GB} & \dy{} \\
-D14 & \dy{Mô hình ngoài Flink state} & \dy{} \\
-D15 & \dy{Nạp blacklist từ file} & \dy{} \\
-D16 & \dy{Hồi quy logistic tự viết} & \dy{} \\
-D17 & \dy{Ngưỡng velocity, impossible travel} & \dy{} \\
-D18 & \dy{Bỏ watermark} & \dy{} \\
-D19 & \dy{Ngưỡng decide()} & \dy{} \\
-D20 & \dy{Blacklist chỉ gửi review} & \dy{} \\
-\end{longtable}
 
 \chapter{Tái lập thực nghiệm}
 \label{app:tai_lap}
 \thispagestyle{fancy}
-\dy{Mọi kết quả lấy từ tag v1.0. Ghi chú thời gian chạy và yêu cầu dữ liệu cho từng lệnh.}
+Tất cả kết quả trình bày ở Chương~\ref{chap:danh_gia} đều được đo trên các commit thuộc lịch sử
+của tag \texttt{v1.0}. Giữa các commit này và \texttt{v1.0}, mã nguồn của job, generator và
+ClickHouse không thay đổi; tệp Compose chỉ được bổ sung biến \texttt{TM\_REPLICAS}.
 
-\begin{lstlisting}[language=bash, caption={Các lệnh tái lập E1--E4}, label={lst:tai_lap}]
+\textbf{Chuẩn bị môi trường.} Việc tái lập cần Docker Desktop với ít nhất \num{8} GB bộ nhớ,
+cùng \texttt{make}, Python 3.11 và Poetry. Tệp \texttt{fraudTrain.csv} cần được tải từ
+Kaggle (\texttt{kartik2112/fraud-detection}) và đặt vào thư mục \texttt{data/raw/}. Nếu thiếu
+tệp này, công cụ thực nghiệm sẽ dùng tập mẫu \num{1000} dòng và các bước đo sẽ kết thúc sớm.
+
+\begin{lstlisting}[language=bash, caption={Chuẩn bị môi trường}, label={lst:chuan_bi}]
 git checkout v1.0
-make sweep RATES=1000,2500,5000,10000 STEP=60   # E1
-make e2                                          # E2
-make eval-e3                                     # E3
-make e4 DATA=data/raw/fraudTrain.csv             # E4
+make venv env          # Python deps, .env with random secrets
+make up                # start the stack, submit the Flink job
 \end{lstlisting}
+
+\textbf{Lệnh cho từng thực nghiệm.} Bảng~\ref{tab:tai_lap} liệt kê lệnh tương ứng với mỗi
+thực nghiệm. Thời gian ghi trong bảng là thời gian phát lại dữ liệu, chưa bao gồm thời gian
+khởi động bộ dịch vụ. Mỗi lượt chạy cần bắt đầu từ một bộ dịch vụ mới (\texttt{make reset up}), vì việc
+phát lại dữ liệu đã xử lý sẽ ghi đè các quyết định trước đó.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Lệnh tái lập E1--E4}
+\label{tab:tai_lap}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.52\textwidth}>{\raggedright\arraybackslash}p{0.28\textwidth}@{}}
+\toprule
+ & Lệnh & Thời gian, ghi chú\\
+\midrule
+E1 & \texttt{make sweep RATES=1000,2500,5000,10000 STEP=60} & \num{4} phút mỗi lần; lặp lại
+\num{3} lần\\
+E1, scaling & \texttt{TM\_REPLICAS=N FLINK\_PARALLELISM=N TASK\_SLOTS=1 TM\_MEM=1400m
+TM\_CPUS=2 make reset up}, rồi \texttt{make sweep LABEL=e1-scale-tmN
+RATES=2500,5000,7500,10000 STEP=45} & \num{3} phút mỗi cấu hình; $N = 1, 2, 3$\\
+E2 & \texttt{make e2} & \num{3} lần $\times$ \num{14} phút; tự dựng lại bộ dịch vụ\\
+E3 & \texttt{DATA\_FILE=/data/raw/fraudTrain.csv make replay RATE=2500}, rồi
+\texttt{make eval-e3} & Khoảng \num{10} phút phát lại; không để TaskManager khởi động lại
+\\
+E4 & \texttt{make e4 DATA=data/raw/fraudTrain.csv} & Chạy offline, không cần bộ dịch vụ\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Các hình trong \texttt{docs/figures/} có thể được sinh lại bằng lệnh
+\texttt{poetry run python scripts/plot\_figures.py --out-dir docs/figures}. Trong đó, hình của
+E1 được vẽ từ dữ liệu thô trong \texttt{results/}, còn hình của E2--E4 được vẽ từ các tệp
+\texttt{*\_summary.json} đã được commit.

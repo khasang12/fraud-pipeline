@@ -1,14 +1,31 @@
 \chapter*{Tóm tắt}
-\thispagestyle{empty}
 \addcontentsline{toc}{chapter}{Tóm tắt}
 
-\dy{Viết sau cùng, khi các chương khác đã xong. Khoảng một trang, ba đoạn.}
+Khi một thẻ thanh toán bị đánh cắp, ngân hàng cần phát hiện và chặn giao dịch gian lận
+\emph{ngay tại thời điểm thanh toán}, thay vì chờ đến khi đối soát vào cuối ngày. Điều này
+đòi hỏi mỗi giao dịch phải được đánh giá và có quyết định chỉ trong vài trăm mili giây. Báo
+cáo này nghiên cứu khả năng đáp ứng yêu cầu đó bằng \textbf{xử lý luồng} (stream processing),
+thông qua một nguyên mẫu hệ thống phát hiện gian lận được thiết kế để vận hành trên phần
+cứng hạn chế.
 
-\dy{Bài toán: gian lận thẻ cần quyết định cho từng giao dịch trong vòng 200 ms.}
+Nhóm xây dựng hệ thống theo \textbf{kiến trúc Kappa}: mọi giao dịch đi qua một log sự kiện
+dùng chung và được một job xử lý luồng duy nhất đánh giá. Quyết định cho mỗi
+giao dịch được đưa ra bằng cách kết hợp các luật phát hiện với một mô hình học máy có khả
+năng học dần từ các nhãn gian lận, vốn chỉ được biết sau nhiều ngày. Cùng nguồn dữ liệu đó
+cũng phục vụ việc phân tích và giám sát hệ thống theo thời gian thực.
 
-\dy{Hướng tiếp cận: kiến trúc Kappa với Kafka làm log chung, PyFlink theo khóa thẻ (luật + mô hình học trực tuyến), ClickHouse và Grafana cho phân tích.}
-
-\dy{Kết quả chính: thông lượng (E1), độ trễ p95 (E2), PR-AUC và ROC-AUC (E3), luật và Bloom filter (E4). Số liệu lấy từ docs/experiments.md.}
+Kết quả thực nghiệm trên tập dữ liệu Sparkov cho thấy hệ thống \textbf{đáp ứng được mục tiêu
+độ trễ dưới \num{200} ms ở mức tải vừa phải}, khoảng một nghìn giao dịch mỗi giây, khi hệ
+thống đã ổn định; ở các lần chạy bắt đầu từ trạng thái nguội, độ trễ có thể vượt ngưỡng. Khi tải
+tăng cao hơn, thông lượng vẫn tăng theo tài nguyên được cấp nhưng độ trễ tăng lên đáng kể, và
+hệ thống \emph{chưa đạt} mục tiêu mười nghìn giao dịch mỗi giây trên một máy. Về chất lượng
+phát hiện, mô hình học máy tốt hơn rõ rệt so với đoán ngẫu nhiên và đóng góp phần lớn vào
+khả năng phát hiện gian lận, trong khi một số luật tỏ ra kém hiệu quả trên dữ liệu tổng hợp.
+Các kết quả này cho thấy một kiến trúc Kappa đơn giản có thể đạt độ trễ thấp cho bài toán phát
+hiện gian lận ở mức tải vừa phải, đồng thời chỉ ra rằng giới hạn hiệu năng chủ yếu nằm ở môi
+trường thực thi Python của job xử lý luồng. Khả năng xử lý lại bằng cách phát lại log, một ưu
+điểm cốt lõi của Kappa, chưa được kiểm chứng bằng thực nghiệm.
 
 \vspace{0.5em}
-\noindent\textbf{Từ khóa:} \dy{phát hiện gian lận, xử lý luồng, kiến trúc Kappa, Apache Flink, Kafka, học trực tuyến.}
+\noindent\textbf{Từ khóa:} phát hiện gian lận, xử lý luồng, kiến trúc Kappa, Apache Flink,
+Apache Kafka, học trực tuyến.

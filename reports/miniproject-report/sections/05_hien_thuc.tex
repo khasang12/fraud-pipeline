@@ -1,38 +1,396 @@
 \chapter{Hiện thực và hạ tầng}
 \label{chap:hien_thuc}
 
+Chương này trình bày cách thiết kế ở Chương~\ref{chap:thiet_ke} được hiện thực thành một
+hệ thống chạy hoàn chỉnh trên một máy laptop. Nội dung lần lượt đi qua bộ dịch vụ Docker
+Compose, bộ sinh dữ liệu (generator), tầng lưu trữ phân tích ClickHouse, dashboard Grafana, gateway mô
+phỏng, công cụ thực nghiệm, chiến lược kiểm thử và các lựa chọn bảo mật. Toàn bộ cấu
+hình được quản lý trong kho mã nguồn: sau khi tải tập dữ liệu, hệ thống được khởi chạy chỉ
+bằng hai lệnh \texttt{make env} và \texttt{make up}.
+
 \section{Bộ dịch vụ Docker Compose}
 \label{sec:compose}
-\dy{Các dịch vụ, image ghim phiên bản, giới hạn tài nguyên cho 8 GB (D13), cổng chỉ bind 127.0.0.1. Nguồn: docker-compose.yml, RUNBOOK.md.}
+
+Toàn bộ hệ thống, gọi chung là \textbf{bộ dịch vụ} (stack), được mô tả trong một tệp \texttt{docker-compose.yml}, gồm các dịch vụ liệt
+kê ở Bảng~\ref{tab:dich_vu}. Để bảo đảm khả năng tái lập, mọi image bên ngoài đều được
+\textbf{ghim theo tag phiên bản chính xác}. Ba image do nhóm tự xây dựng (Flink, generator và
+gateway) chạy dưới quyền một người dùng thường thay vì root.
+
+\begin{table}[H]
+\centering\small
+\caption{Các dịch vụ trong Docker Compose và giới hạn bộ nhớ mặc định}
+\label{tab:dich_vu}
+\begin{tabular}{@{}lllr@{}}
+\toprule
+Dịch vụ & Image & Vai trò & RAM\\
+\midrule
+\texttt{kafka} & \texttt{apache/kafka:4.3.2} & Broker KRaft, log chung & \num{1500} MB\\
+\texttt{kafka-init} & \texttt{apache/kafka:4.3.2} & Tạo năm topic rồi kết thúc & --\\
+\texttt{jobmanager} & \texttt{flink:2.2.1-java17} + job & Điều phối job Flink & \num{1200} MB\\
+\texttt{taskmanager} & như trên & Thực thi toán tử Python & \num{2500} MB\\
+\texttt{flink-submit} & như trên & Nộp job một lần & --\\
+\texttt{clickhouse} & \texttt{clickhouse-server:26.8.36.3} & Lưu trữ phân tích & \num{1500} MB\\
+\texttt{grafana} & \texttt{grafana:13.2.5} & Dashboard trực tiếp & \num{768} MB\\
+\texttt{generator} & tự xây dựng & Phát lại dữ liệu Sparkov & \num{384} MB\\
+\texttt{gateway} & tự xây dựng & Đo độ trễ khứ hồi & \num{256} MB\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Các giới hạn bộ nhớ mặc định được chọn cho Docker Desktop có \textbf{\num{8} GB} bộ nhớ.
+Đây là \emph{giới hạn trên} của từng dịch vụ chứ không phải lượng bộ nhớ được giữ trước;
+generator và gateway chỉ chạy trong lúc thực nghiệm. Grafana được cấp \num{768} MB vì plugin
+ClickHouse tốn nhiều bộ nhớ khi dashboard làm mới với chu kỳ \num{1}--\num{2} giây. Mỗi giới hạn được đọc từ một biến môi trường
+(\texttt{TM\_MEM}, \texttt{GRAFANA\_MEM}, \dots), nhờ đó thực nghiệm E1 có thể thay đổi cấu
+hình tài nguyên mà không cần sửa tệp Compose.
+
+Về mạng, mọi cổng \textbf{chỉ được mở trên địa chỉ \texttt{127.0.0.1}}: Kafka ở cổng \num{9094},
+giao diện Flink ở \num{8081}, ClickHouse ở \num{8123} và Grafana ở \num{3000}. Như vậy, các
+máy khác trong cùng mạng LAN không thể truy cập vào hệ thống.
+
+\textbf{Các topic Kafka.} Dịch vụ \texttt{kafka-init} chạy script
+\texttt{kafka/create-topics.sh} để tạo các topic với hệ số nhân bản bằng \num{1}, do hệ
+thống chỉ có một broker. Bảng~\ref{tab:topics} trình bày số phân vùng và thời gian lưu của
+từng topic. Thời gian lưu của Kafka tính theo \emph{thời gian thực} lúc ghi, không theo
+event time, nên trong thực nghiệm (phát lại vài nghìn dòng mỗi giây) mọi topic đều còn đủ dữ
+liệu. Riêng \texttt{labels.v1} được lưu lâu nhất, \num{30} ngày, vì nhãn là dữ liệu huấn
+luyện và cần được giữ lại để có thể phát lại hoặc huấn luyện lại mô hình. Đây cũng là giới
+hạn của cơ chế \emph{xử lý lại bằng cách phát lại log} trong kiến trúc Kappa: với
+\texttt{transactions.v1}, chỉ dữ liệu của \num{7} ngày gần nhất có thể được xử lý lại.
+
+\begin{table}[H]
+\centering\small
+\caption{Số phân vùng và thời gian lưu của các topic}
+\label{tab:topics}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Topic & Phân vùng & Thời gian lưu\\
+\midrule
+\texttt{transactions.v1} & 6 & 7 ngày\\
+\texttt{decisions.v1} & 6 & 1 ngày\\
+\texttt{alerts.v1} & 3 & 7 ngày\\
+\texttt{labels.v1} & 3 & 30 ngày\\
+\texttt{dlq.v1} & 1 & 7 ngày\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Cấu hình Flink.} Ba dịch vụ Flink dùng chung một image và một khối cấu hình
+\texttt{FLINK\_PROPERTIES}. Ba thiết lập ảnh hưởng trực tiếp đến độ trễ là:
+\begin{itemize}
+  \item chế độ thực thi Python \textbf{\texttt{thread}} thay cho chế độ process;
+  \item gói lệnh Python tối đa \textbf{\num{5} ms} hoặc \num{100} bản ghi;
+  \item thời gian chờ của bộ đệm mạng (buffer timeout) \textbf{\num{5} ms}.
+\end{itemize}
+Lý do là với cấu hình mặc định, PyFlink có thể gom lệnh Python trong tối đa \num{1} giây;
+\emph{riêng khoảng chờ này đã vượt ngân sách \num{200} ms}. Khi
+TaskManager gặp lỗi, Flink khởi động lại job tối đa \num{10} lần, mỗi lần cách nhau \num{5}
+giây. Lệnh \texttt{make up} chỉ chạy \texttt{flink-submit} sau khi mọi dịch vụ đã ở trạng
+thái sẵn sàng.
 
 \section{Bộ sinh dữ liệu}
 \label{sec:generator}
-\dy{Phát lại Sparkov, card\_id bằng HMAC (D1), nhãn cho mọi giao dịch (D2), tiền tố demo- (D3). Nguồn: generator/, docs/spec.md mục 5.}
+
+Bộ sinh dữ liệu (\texttt{generator/replay.py}) đọc tệp Sparkov \texttt{fraudTrain.csv} theo
+từng dòng và gửi vào Kafka, thay vì nạp toàn bộ tệp vào bộ nhớ. Mỗi dòng dữ liệu sinh ra một
+giao dịch trên \texttt{transactions.v1} và một nhãn tương ứng trên \texttt{labels.v1}.
+
+\textbf{Ẩn danh hóa số thẻ.} Số thẻ \texttt{cc\_num} được thay bằng giá trị
+$\mathrm{HMAC\text{-}SHA256}(\texttt{CARD\_HASH\_KEY}, \texttt{cc\_num})$, như ở
+Mã~\ref{lst:hmac}. Nhóm không dùng SHA-256 thuần vì không gian số thẻ tương đối nhỏ: kẻ tấn
+công có thể băm thử toàn bộ các số thẻ khả dĩ để tìm lại số gốc. Khóa bí mật chỉ nằm trong
+tệp \texttt{.env} và không được đưa vào Git. Ngoài ra, các trường thông tin cá nhân như họ
+tên, địa chỉ, ngày sinh, nghề nghiệp và tọa độ của khách hàng bị loại bỏ ngay khi đọc dữ
+liệu.
+
+\begin{lstlisting}[caption={Hàm ẩn danh hóa số thẻ trong \texttt{generator/replay.py}}, label={lst:hmac}]
+def card_id(cc_num: str, key: bytes) -> str:
+    # Keyed hash: card numbers are a small space, so a plain SHA-256 could be reversed
+    # by hashing every possible number.
+    return hmac.new(key, cc_num.encode(), hashlib.sha256).hexdigest()
+\end{lstlisting}
+
+\textbf{Mô phỏng nhãn trễ.} Với mỗi giao dịch, generator đưa cặp
+$(\textit{event\_time} + 7\ \text{ngày}, \textit{nhãn})$ vào một hàng đợi ưu tiên (min-heap).
+Sau mỗi lần gửi giao dịch, generator lấy ra và gửi tất cả các nhãn có thời điểm không muộn
+hơn event time hiện tại, như minh họa ở Hình~\ref{fig:nhan_tre}. Nhờ cơ chế này, \textbf{mô
+hình chỉ nhận được nhãn của một giao dịch sau khi luồng dữ liệu đã đi qua \num{7} ngày},
+tương tự thực tế khi chủ thẻ phát hiện và báo cáo gian lận sau vài ngày.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.8cm, y=1cm,
+  txn/.style={circle, fill=blue!60!black, inner sep=1.8pt},
+  lab/.style={rectangle, fill=orange!80!black, inner sep=2.2pt},
+  arr/.style={-Stealth, thick, gray}]
+  \draw[thick, -Stealth] (0,0) -- (15,0) node[right, font=\footnotesize] {event time};
+  \foreach \x/\t in {1/ngày 1, 4/ngày 2, 7.5/\dots, 11/ngày 8, 14/ngày 9}
+    \node[font=\scriptsize, below] at (\x,-0.2) {\t};
+  \node[txn, label={[font=\scriptsize, yshift=-1pt]below:\phantom{n}}] (a) at (1,0) {};
+  \node[txn] (b) at (4,0) {};
+  \node[lab] (la) at (11,0) {};
+  \node[lab] (lb) at (14,0) {};
+  \draw[arr] (a) to[bend left=28] node[font=\scriptsize, above] {$+\,7$ ngày} (la);
+  \draw[arr] (b) to[bend left=28] node[font=\scriptsize, above] {$+\,7$ ngày} (lb);
+  \node[font=\scriptsize, blue!60!black] at (1,0.45) {giao dịch A};
+  \node[font=\scriptsize, blue!60!black] at (4,0.45) {giao dịch B};
+  \node[font=\scriptsize, orange!80!black] at (11,0.45) {nhãn A};
+  \node[font=\scriptsize, orange!80!black] at (14,0.45) {nhãn B};
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick]
+    (1,-0.75) -- node[below=6pt, font=\footnotesize] {mô hình phải quyết định cho
+    giao dịch A khi chưa biết nhãn của nó} (11,-0.75);
+\end{tikzpicture}
+\caption[Mô phỏng nhãn trễ trong generator]{Nhãn của mỗi giao dịch được gửi sau
+\num{7} ngày theo event time. Trong khoảng đó, hệ thống chỉ có thể dựa vào luật và mô hình
+đã học từ các nhãn cũ hơn.}
+\label{fig:nhan_tre}
+\end{figure}
+
+Generator gửi nhãn cho \emph{mọi} giao dịch chứ không chỉ các giao dịch gian lận, vì mô hình
+cần cả mẫu âm để học. Cái giá của lựa chọn này là \textbf{số thông điệp mà job phải xử
+lý tăng gấp đôi}: ở tải \num{2000} giao dịch mỗi giây, job thực tế xử lý khoảng \num{4000}
+thông điệp mỗi giây, nên thông lượng tính theo giao dịch chỉ bằng khoảng một nửa số thông điệp
+mà job xử lý (Mục~\ref{sec:e1}--\ref{sec:e2}).
+
+\textbf{Tốc độ phát và độ tin cậy.} Một bộ giới hạn tốc độ dạng token bucket giữ lưu lượng ở
+mức \texttt{REPLAY\_RATE} giao dịch mỗi giây. Producer được cấu hình với \texttt{acks=all},
+idempotence, nén \texttt{zstd} và \texttt{linger.ms=5}. Khóa Kafka là \texttt{card\_id}, do
+đó \textbf{mọi sự kiện của cùng một thẻ đi vào cùng một phân vùng và giữ nguyên thứ tự}.
+Nhóm chọn thư viện \texttt{confluent-kafka} vì hiệu năng của nó: trong E1, một tiến trình
+generator với một nhân CPU đạt \num{9391} giao dịch mỗi giây, tức khoảng \num{18800} thông
+điệp mỗi giây khi tính cả nhãn.
+
+\textbf{Kịch bản minh họa.} Tùy chọn \texttt{--scenario impossible-travel} gửi hai giao dịch
+của một thẻ minh họa: một giao dịch tại New York và một giao dịch tại Los Angeles \num{10}
+phút sau đó. Mã của các giao dịch này mang tiền tố \texttt{demo-}, nhờ đó bước chấm điểm có
+thể loại chúng ra mà không cần thay đổi schema.
 
 \section{ClickHouse}
 \label{sec:clickhouse}
-\dy{Bảng Kafka engine, MV dùng *OrNull để không chặn topic (D11), ReplacingMergeTree, view decision\_latency (D6). Nguồn: clickhouse/init/.}
 
-\section{Grafana sinh từ mã}
+ClickHouse đọc dữ liệu trực tiếp từ Kafka mà không cần dịch vụ trung gian. Như minh họa ở
+Hình~\ref{fig:clickhouse_ingest}, dữ liệu của mỗi topic đi qua ba bảng trước khi được Grafana
+truy vấn.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=1.1cm,
+    text width=2.9cm, fill=white},
+  arr/.style={-Stealth, thick},
+  note/.style={font=\footnotesize, align=center, text width=2.6cm}]
+\node[box] (topic) {Topic Kafka\\\texttt{transactions.v1}};
+\node[box, right=0.7cm of topic] (kafka) {Bảng Kafka\\engine\\(dữ liệu thô)};
+\node[box, right=0.7cm of kafka] (mv) {\acrshort{mv}\\\texttt{*OrNull} + \texttt{WHERE}};
+\node[box, right=0.7cm of mv] (target) {Bảng đích\\MergeTree};
+\node[box, below=1.7cm of target, text width=3.2cm] (view) {View\\\texttt{decision\_latency}};
+\node[box, left=0.7cm of view] (graf) {Grafana};
+\draw[arr] (topic) -- (kafka);
+\draw[arr] (kafka) -- (mv);
+\draw[arr] (mv) -- (target);
+\draw[arr] (target) -- (view);
+\draw[arr] (view) -- (graf);
+\node[note, below=0.15cm of kafka] {ghi theo lô mỗi \num{500} ms};
+\node[note, below=0.15cm of mv] {bỏ qua dòng lỗi,\\không dừng nạp};
+\end{tikzpicture}
+\caption[Luồng nạp dữ liệu vào ClickHouse]{Luồng nạp dữ liệu của một topic vào ClickHouse.
+Bốn topic còn lại đi theo cùng một mẫu.}
+\label{fig:clickhouse_ingest}
+\end{figure}
+
+\textbf{Bảng Kafka engine.} Bảng này giữ các trường thời gian và số tiền \emph{dưới dạng
+chuỗi}, đúng như trong JSON nhận được; việc chuyển kiểu được dời sang bước sau. Mỗi bảng tự
+thiết lập \texttt{kafka\_flush\_interval\_ms = 500}: cứ mỗi \num{500} ms, dữ liệu đọc từ Kafka được
+ghi thành một lô vào bảng đích. Bên cạnh đó, chế độ
+\texttt{kafka\_handle\_error\_mode = 'stream'} ghi các thông điệp JSON không hợp lệ vào cột
+\texttt{\_error} thay vì báo lỗi.
+
+\textbf{MV không làm dừng quá trình nạp khi gặp dòng lỗi.} \textbf{Khung nhìn vật chất hóa}
+(materialized view, MV) chuyển đổi kiểu dữ
+liệu bằng các hàm \texttt{*OrNull}, sau đó lọc bỏ dòng không hợp lệ bằng mệnh đề
+\texttt{WHERE}. Lý do là \textbf{khi MV ném lỗi
+trên một dòng, ClickHouse sẽ đọc lại cùng một lô dữ liệu vô thời hạn và topic đó ngừng được
+nạp}. Cái giá phải trả là các dòng thiếu trường bị bỏ qua mà không được đếm; chỉ JSON hỏng
+được ghi nhận qua cột \texttt{\_error}. Mã~\ref{lst:mv} trình bày MV của topic
+\texttt{transactions.v1}.
+
+\begin{lstlisting}[language=SQL, caption={MV nạp giao dịch và bỏ qua dòng không hợp lệ}, label={lst:mv}]
+CREATE MATERIALIZED VIEW fraud.mv_transactions TO fraud.transactions AS
+SELECT * FROM (
+    SELECT transaction_id, card_id,
+           parseDateTime64BestEffortOrNull(event_time, 3, 'UTC') AS event_time,
+           toDecimal64OrNull(amount, 2) AS amount,
+           currency, merchant_id, category, channel, lat, lon,
+           parseDateTime64BestEffortOrNull(produced_at, 3, 'UTC') AS produced_at
+    FROM fraud.kafka_transactions WHERE _error = ''
+) WHERE transaction_id != '' AND event_time IS NOT NULL
+    AND amount IS NOT NULL AND produced_at IS NOT NULL;
+\end{lstlisting}
+
+\textbf{Bảng đích.} Bảng giao dịch dùng engine \texttt{MergeTree}, sắp xếp theo
+\texttt{(card\_id, event\_time)}. Các bảng quyết định, cảnh báo và nhãn dùng
+\texttt{ReplacingMergeTree} để loại bản ghi trùng. Bản ghi trùng có thể xuất hiện vì Flink ghi
+ra Kafka theo ngữ nghĩa ít nhất một lần (Mục~\ref{sec:flink_job}). Việc loại trùng chỉ diễn ra khi ClickHouse hợp nhất
+các phần dữ liệu, hoặc khi truy vấn dùng \texttt{FINAL}; vì vậy view độ trễ bên dưới đọc bảng
+quyết định với \texttt{FINAL}. Với bảng quyết định, bản ghi được giữ lại là bản có
+\texttt{decided\_at} lớn nhất. TTL được tính theo \texttt{ingested\_at} với thời hạn \num{30} ngày, vì event time
+trong dữ liệu Sparkov thuộc giai đoạn 2019--2020.
+
+\textbf{Các view đo độ trễ.} Do topic \texttt{decisions.v1} không chứa trường
+\texttt{produced\_at}, view \texttt{decision\_latency} nối bảng quyết định với bảng giao dịch
+theo \texttt{transaction\_id} để tính hiệu
+$\textit{decided\_at} - \textit{produced\_at}$. Trong khi đó, view
+\texttt{visibility\_latency} đo khoảng thời gian từ lúc giao dịch được gửi đến lúc dòng tương
+ứng có thể truy vấn được trong ClickHouse. Thực nghiệm E2 (Mục~\ref{sec:e2}) sử dụng cả hai
+view này.
+
+\section{Grafana sinh từ mã nguồn}
 \label{sec:grafana}
-\dy{build\_dashboard.py sinh fraud.json; không sửa tay. Nguồn: grafana/dashboards/.}
+
+Dashboard \emph{Fraud pipeline} được lưu trong tệp \texttt{grafana/dashboards/fraud.json}, và
+tệp này được sinh tự động bởi script \texttt{build\_dashboard.py} chứ không được chỉnh sửa
+thủ công. Giao diện Grafana cũng bị khóa chỉnh sửa (\texttt{allowUiUpdates: false}). Nhờ
+vậy, mọi thay đổi trên dashboard đều đi qua Git và được rà soát như mã nguồn.
+
+Dashboard gồm sáu panel, tất cả đều truy vấn ClickHouse thông qua plugin
+\texttt{grafana-clickhouse-datasource} phiên bản 4.22.1, với chu kỳ làm mới mặc định
+\num{2} giây:
+\begin{itemize}
+  \item tổng số giao dịch, quyết định, cảnh báo và nhãn;
+  \item số sự kiện mỗi giây được nạp vào ClickHouse;
+  \item số quyết định theo từng loại (\texttt{approve}, \texttt{review}, \texttt{decline});
+  \item \textbf{độ trễ quyết định} (từ \texttt{produced\_at} đến \texttt{decided\_at});
+  \item \textbf{độ trễ hiển thị} (từ \texttt{produced\_at} đến lúc truy vấn được);
+  \item \num{20} cảnh báo gần nhất.
+\end{itemize}
 
 \section{Gateway}
 \label{sec:gateway}
-\dy{Đường đi một yêu cầu: ghi transactions.v1, đọc lại decisions.v1; đo round trip.}
 
-\section{Harness thực nghiệm}
+Gateway (\texttt{gateway/gateway.py}) đóng vai trò của hệ thống thanh toán. Thành phần này đo
+độ trễ khứ hồi mà một máy POS thực tế sẽ quan sát được, theo trình tự ở
+Hình~\ref{fig:gateway}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  lane/.style={draw, rounded corners=2pt, font=\small, minimum width=2.4cm,
+    minimum height=0.8cm, fill=white},
+  msg/.style={-Stealth, thick},
+  lab/.style={font=\footnotesize, fill=white, inner sep=1pt}]
+\node[lane] (g) at (0,0) {Gateway};
+\node[lane] (k1) at (4,0) {\texttt{transactions.v1}};
+\node[lane] (f) at (8,0) {Flink job};
+\node[lane] (k2) at (12,0) {\texttt{decisions.v1}};
+\foreach \n in {g,k1,f,k2} \draw[dashed, gray] (\n.south) -- ++(0,-2.9);
+\draw[msg] (0,-0.9) -- node[lab, above] {giao dịch \texttt{gw-}} (4,-0.9);
+\draw[msg] (4,-1.5) -- (8,-1.5);
+\draw[msg] (8,-2.1) -- node[lab, above] {quyết định} (12,-2.1);
+\draw[msg] (12,-2.7) -- node[lab, above] {đọc mọi phân vùng} (0,-2.7);
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick]
+  (-0.3,-0.9) -- node[left=6pt, font=\footnotesize, align=right]
+  {khứ hồi\\$\le$ \num{200} ms?} (-0.3,-2.7);
+\node[font=\footnotesize, align=left, anchor=west] at (-1.6,-4.0)
+  {Quá \num{200} ms: \emph{fail open} (cho giao dịch đi qua) và tăng bộ đếm.};
+\end{tikzpicture}
+\caption[Đường đi của một yêu cầu qua gateway]{Đường đi của một yêu cầu qua gateway và quy
+tắc fail open.}
+\label{fig:gateway}
+\end{figure}
+
+Gateway gửi các giao dịch thăm dò với tốc độ \num{50} yêu cầu mỗi giây, mỗi giao dịch có mã
+mang tiền tố \texttt{gw-}. Các giao dịch này luân phiên trên \num{10000} thẻ riêng, nên
+\textbf{không ảnh hưởng đến trạng thái của các thẻ thật}. Công cụ thực nghiệm khởi động lại
+gateway ở mỗi mức tải, nên mỗi thẻ thăm dò được dùng một lần trong mỗi mức \num{120} giây. Do
+luật velocity xét cửa sổ \num{1} giờ, từ mức tải thứ năm của E2 trở đi, một thẻ thăm dò đã có
+hơn bốn giao dịch trong một giờ và bị chuyển sang \texttt{review}. Điều này chỉ đổi loại quyết định của giao dịch thăm dò, không ảnh hưởng
+đến phép đo độ trễ.
+
+Vì quyết định được ghi mà không có khóa Kafka, gateway phải đọc tất cả phân vùng của
+\texttt{decisions.v1}, bắt đầu từ offset cuối. Nếu quyết định không trở về trong vòng
+\num{200} ms, gateway áp dụng \textbf{cơ chế mặc định cho qua} (fail open), tức là chấp nhận
+giao dịch, bởi một hệ thống thanh toán không nên từ chối khách hàng chỉ vì hệ thống phát hiện phản
+hồi chậm. Gateway ghi nhận các phân vị p50, p95, p99 của \emph{độ trễ khứ hồi} cùng số lần
+fail open. Lưu ý rằng độ trễ khứ hồi khác với độ trễ quyết định ở Mục~\ref{sec:clickhouse}:
+nó còn bao gồm thời gian ghi quyết định ra Kafka và thời gian gateway đọc được quyết định.
+Kết quả đo được trình bày ở Mục~\ref{sec:e2}.
+
+\section{Công cụ thực nghiệm}
 \label{sec:harness}
-\dy{make sweep, eval\_accuracy.py, tune\_thresholds.py; cách lưu kết quả. Nguồn: harness/.}
 
-\section{Kiểm thử và CI}
+Mỗi thực nghiệm tương ứng với một lệnh \texttt{make} và một script trong thư mục
+\texttt{harness/}, như liệt kê ở Bảng~\ref{tab:harness}. Dữ liệu thô được ghi vào thư mục
+\texttt{results/}, vốn không được đưa vào Git. Chỉ các tệp tóm tắt JSON và hình vẽ trong
+\texttt{docs/figures/} được commit, kèm theo thông tin về lần chạy đã sinh ra chúng.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Các script trong bộ công cụ thực nghiệm}
+\label{tab:harness}
+\begin{tabular}{@{}p{0.27\textwidth}p{0.1\textwidth}>{\raggedright\arraybackslash}p{0.55\textwidth}@{}}
+\toprule
+Script & Dùng cho & Chức năng\\
+\midrule
+\texttt{sweep.py} & E1, E2 & Phát lại dữ liệu theo từng mức tải trong khi gateway đo song
+song; ghi \texttt{steps.csv}, phần tồn đọng và \texttt{docker stats} sau mỗi \num{5} giây.\\
+\texttt{e2\_repeats.sh} & E2 & Thực hiện ba lần quét tải, mỗi lần trên một bộ dịch vụ mới; xuất
+độ trễ theo từng giây trước khi lệnh reset xóa dữ liệu ClickHouse.\\
+\texttt{e2\_summary.py} & E2 & Gộp kết quả ba lần chạy bằng trung vị, vì đuôi độ trễ xuất
+hiện thành từng đợt.\\
+\texttt{eval\_accuracy.py} & E3 & Nối quyết định với nhãn trong ClickHouse, loại bỏ các dòng
+\texttt{gw-} và \texttt{demo-}, rồi tính precision, recall, \acrshort{prauc} và
+\acrshort{rocauc}.\\
+\texttt{tune\_thresholds.py} & E3 & Chọn ngưỡng cho \texttt{decide()} ở chế độ offline, dùng
+chính các luật phát hiện và mô hình của job.\\
+\texttt{e4\_offline.py} & E4 & Chạy các luật phát hiện và Bloom filter mà không cần Flink; đo số
+cảnh báo theo từng luật và \acrshort{fpr}.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Mỗi lần quét tải đều chạy trên một bộ dịch vụ mới} (\texttt{make reset up}). Nếu phát lại
+các dòng dữ liệu mà hệ thống đã xử lý, trạng thái của từng thẻ đã chứa các giao dịch của lần
+chạy trước, nên các luật phát hiện đánh giá lại những giao dịch này trong một ngữ cảnh khác;
+đồng thời \texttt{ReplacingMergeTree} thay quyết định cũ bằng quyết định mới. Khi đó, số liệu
+giữa các lần chạy bị lẫn vào nhau.
+
+\section{Kiểm thử và tích hợp liên tục}
 \label{sec:ci}
-\dy{Unit test, contract test, make smoke, ruff và mypy --strict trong CI.}
+
+Chiến lược kiểm thử được chia thành ba tầng:
+\begin{itemize}
+  \item \textbf{Kiểm thử đơn vị} (\texttt{tests/unit/}) bao phủ các luật phát hiện, mô hình,
+  generator, gateway và công cụ thực nghiệm. Do các luật phát hiện được viết dưới dạng hàm
+  thuần, không phụ thuộc vào Flink, các kiểm thử này chạy được mà không cần cụm.
+  \item \textbf{Contract test} (\texttt{tests/contract/}) bảo đảm các JSON Schema trong
+  \texttt{contracts/schemas/} khớp với các dataclass trong gói \texttt{contracts} (Mục~\ref{sec:contracts}).
+  \item \textbf{Kiểm thử end-to-end} (\texttt{make smoke}) dựng toàn bộ bộ dịch vụ, phát lại
+  \num{100} dòng dữ liệu và kiểm tra rằng có đúng \num{100} quyết định xuất hiện trên
+  \texttt{decisions.v1}.
+\end{itemize}
+
+GitHub Actions chạy hai job cho mỗi pull request: job thứ nhất gồm \texttt{make lint test}
+(ruff, \texttt{mypy --strict}, kiểm thử đơn vị và contract test); job thứ hai chạy
+\texttt{make smoke} trên Docker.
 
 \section{Các lựa chọn bảo mật}
 \label{sec:bao_mat}
-\dy{Bí mật chỉ trong .env, HMAC thay cho SHA-256, JAR ghim checksum, cổng localhost. Nguồn: docs/spec.md mục 10.}
 
-\section{Các vấn đề gặp phải và cách xử lý}
-\label{sec:van_de}
-\dy{Thread mode của PyFlink (D8), deadlock pybind11 với River (D16), zstd-jni (D9), flink-submit qua docker-entrypoint.sh, Grafana bị OOM. Nguồn: CLAUDE.md mục Gotchas, D1--D13.}
+Mặc dù Sparkov là dữ liệu tổng hợp, hệ thống vẫn xử lý dữ liệu này như dữ liệu thẻ thật,
+thông qua các biện pháp sau:
+\begin{itemize}
+  \item \textbf{Bí mật chỉ nằm trong \texttt{.env}.} Tệp này không được đưa vào Git, còn
+  \texttt{.env.example} chỉ chứa giá trị giữ chỗ \texttt{change-me}. Lệnh \texttt{make env}
+  sinh khóa ngẫu nhiên bằng \texttt{openssl rand}, và \texttt{make up} từ chối khởi động nếu
+  tệp cấu hình vẫn còn giá trị \texttt{change-me}.
+  \item \textbf{Ẩn danh hóa ngay tại nguồn.} Số thẻ được thay bằng \acrshort{hmac} thay vì
+  SHA-256 thuần, và các trường thông tin cá nhân bị loại bỏ ngay khi đọc.
+  \item \textbf{An toàn chuỗi cung ứng.} Các image được ghim theo tag phiên bản chính xác
+  (chưa ghim theo digest \texttt{@sha256:}, nên vẫn phụ thuộc vào việc tag không bị thay
+  thế). Các tệp JAR
+  tải về (Kafka connector và \texttt{zstd-jni}) được kiểm tra checksum SHA-256 trong quá trình
+  build, còn thư viện Python được ghim bằng toán tử \texttt{==}.
+  \item \textbf{Giới hạn bề mặt mạng.} Các cổng chỉ được bind vào \texttt{127.0.0.1}, và các
+  image tự xây dựng chạy dưới quyền người dùng không phải root.
+\end{itemize}
+TLS, SASL và kho quản lý bí mật nằm ngoài phạm vi của nguyên mẫu này.

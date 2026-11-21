@@ -45,6 +45,20 @@
 \usepackage[table,xcdraw,dvipsnames]{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{arrows,arrows.meta,backgrounds,positioning,shapes.geometric,fit,calc,decorations.pathreplacing}
+% Styles shared with the seminar deck, so its figures can be \input here. Beamer overlay
+% keys become static: `visible on` always shows, and `alt=<N->` keeps the final style.
+\colorlet{structure.fg}{blue!60!black}
+\makeatletter
+\tikzset{
+  box/.style={draw, rounded corners=2pt, minimum height=7mm, minimum width=18mm,
+    align=center, font=\small},
+  flow/.style={-{Stealth[length=2mm]}, thick},
+  visible on/.style={},
+  alt/.code args={<#1>#2#3}{\in@{-}{#1}\ifin@\pgfkeysalso{#2}\else\pgfkeysalso{#3}\fi},
+  ok/.style={green!50!black},
+  bad/.style={red!75!black},
+}
+\makeatother
 \usepackage[most]{tcolorbox}
 \usepackage{listings}
 \usepackage{enumitem}
@@ -78,15 +92,25 @@
 
 \usepackage[
     sorting=nyt,
+    language=vietnamese,
+    urldate=iso,
+    seconds=true,
     backend=bibtex,
-    defernumbers=true,
     natbib=true]{biblatex}
 \addbibresource{References/refs.bib}
+% vietnamese.lbx only inherits the English strings, so name the common ones here.
+\DefineBibliographyStrings{vietnamese}{%
+  in = {Trong},
+  and = {và},
+  andothers = {và cộng sự},
+  page = {tr\adddot},
+  pages = {tr\adddot},
+  urlseen = {truy cập ngày},
+}
 \makeatletter
 \def\blx@maxline{77}
 \makeatother
 
-\AtBeginDocument{\addtocontents{toc}{\protect\thispagestyle{empty}}}
 \AtBeginDocument{%
   \renewcommand\lstlistlistingname{Danh sách lệnh}
   \renewcommand\lstlistingname{Mã lệnh}
@@ -110,14 +134,14 @@
 }
 \fancyfoot{}
 \fancyfoot[L]{\footnotesize Báo cáo Mini-project}
-\fancyfoot[R]{\footnotesize Trang {\thepage}/\pageref{mylastpage}}
+\fancyfoot[R]{\footnotesize Trang {\thepage}}
 \renewcommand{\headrulewidth}{0.3pt}
 \renewcommand{\footrulewidth}{0.3pt}
 
 \setcounter{secnumdepth}{4}
 
 \sloppy
-\captionsetup[figure]{labelfont={small,bf},textfont={small,it},belowskip=-1pt,aboveskip=-9pt}
+\captionsetup[figure]{labelfont={small,bf},textfont={small,it},belowskip=2pt,aboveskip=8pt}
 \captionsetup[table]{labelfont={small,bf},textfont={small,it},belowskip=-1pt,aboveskip=7pt}
 
 \setlength{\floatsep}{5pt plus 2pt minus 2pt}
@@ -164,6 +188,7 @@
 
 \begin{document}
 
+\pagenumbering{gobble}
 \input{Bibliocosas/titlepage}
 
 \pagestyle{fancy}
@@ -176,11 +201,13 @@
 \listoffigures
 
 \glsaddall
-\printnoidxglossary[type=\acronymtype]
+\printnoidxglossary[type=\acronymtype, nonumberlist]
 
 \newpage
 \pagestyle{fancy}
 \pagenumbering{arabic}
+% Body pages show "x/N"; N counts every arabic page, appendices included.
+\fancyfoot[R]{\footnotesize Trang {\thepage}/\pageref{LastPage}}
 
 \input{sections/01_mo_dau}
 \input{sections/02_tong_quan}
@@ -193,9 +220,7 @@
 \DeclareNameAlias{sortname}{family-given}
 \DeclareNameAlias{default}{family-given}
 
-\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
-\printbibliography[title={Tài liệu tham khảo}]
-\label{mylastpage}
+\printbibliography[heading=bibintoc, title={Tài liệu tham khảo}]
 
 \input{sections/phu_luc}
 \end{document}

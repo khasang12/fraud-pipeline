@@ -3,28 +3,94 @@
 
 \section{Kết quả so với mục tiêu}
 \label{sec:ket_qua}
-Nhóm đã triển khai pipeline Kappa end-to-end: Kafka nhận luồng, PyFlink xử lý theo khóa,
-ClickHouse lưu kết quả và Grafana phục vụ phân tích. Trên một laptop, ba TaskManager đạt
-ít nhất \num{7200} quyết định/s, dưới mục tiêu tải \num{10000} sự kiện/s. p99 trung vị
-dưới 200 ms tới khoảng \num{1000}/s; p95 trung vị dưới ngưỡng tới \num{1500}/s.
+Nhóm đã xây dựng một hệ thống phát hiện gian lận theo kiến trúc Kappa, chạy hoàn chỉnh từ
+đầu đến cuối trên một máy laptop. Đối chiếu với các mục tiêu ở Mục~\ref{sec:muc_tieu}:
+\begin{itemize}
+  \item \textbf{Độ trễ --- đạt ở tải vừa phải.} p95 độ trễ quyết định là \num{37} ms ở
+  \num{1000} giao dịch mỗi giây khi hệ thống đã ổn định, thấp hơn nhiều so với ngưỡng
+  \num{200} ms; ở lần chạy bắt đầu từ trạng thái nguội, p95 trung vị là \num{182} ms và có lần lặp lên tới
+  \num{1049} ms.
+  Ngưỡng này bị vượt khi tải lên khoảng \num{1500}--\num{2000} giao dịch mỗi giây.
+  \item \textbf{Thông lượng --- chưa đạt.} Ba TaskManager đạt ít nhất \num{7200} quyết định mỗi
+  giây, thấp hơn mục tiêu \num{10000}, và ở mức này độ trễ đã lên đến vài giây. Một phần nguyên nhân
+  là generator chạy chung máy nên không phát đủ tải mục tiêu.
+  \item \textbf{Chất lượng phát hiện --- mô hình tốt hơn rõ rệt mức ngẫu nhiên, luật còn yếu.} Mô
+  hình đạt PR-AUC \num{0.216}, cao gấp khoảng \num{37} lần mức ngẫu nhiên (\num{0.0058}), và
+  ROC-AUC \num{0.825}; tuy nhiên khi kết hợp với luật, precision chỉ còn \num{9.90}\%.
+  \item \textbf{Bloom filter --- đạt.} FPR \num{0.994}\% với gần một triệu phần tử, khớp thiết
+  kế \num{1}\%.
+\end{itemize}
 
-Trên Sparkov với nhãn trễ, mô hình đạt PR-AUC \num{0.216} và ROC-AUC \num{0.825}. Chính
-sách kết hợp đạt recall \num{38.76}\% nhưng precision chỉ \num{9.90}\%, phần lớn do luật
-di chuyển bất khả thi trên tọa độ tổng hợp. Bloom filter đạt FPR \num{0.994}\% ở gần một
-triệu phần tử, sát mục tiêu 1\%. Pipeline đã chạy end-to-end, song chưa đạt mọi mục tiêu
-về tải và chất lượng cảnh báo.
-
-\section{Hạn chế}
+\section{Ưu điểm và hạn chế}
 \label{sec:han_che}
-Đánh giá chỉ chạy trên một laptop; mỗi cấu hình scale-out E1 có một lần chạy và ở tải cao
-generator tranh CPU với các dịch vụ. Sparkov không có vị trí thật hay thời điểm chủ thẻ
-báo mất thẻ, nên không thể đánh giá đúng luật di chuyển và blacklist. Mô hình chỉ dùng đặc
-trưng từng giao dịch, còn trọng số nằm ngoài checkpoint và mất khi TaskManager khởi động
-lại. Vì vậy, kết quả chưa thể khái quát sang dữ liệu và cụm sản xuất.
+
+\textbf{Ưu điểm}
+\begin{itemize}
+  \item \textbf{Kiến trúc đơn giản, một đường xử lý duy nhất.} Kafka là nguồn dữ liệu chung cho
+  cả quyết định lẫn phân tích; không phải duy trì hai bản logic như kiến trúc Lambda.
+  \item \textbf{Độ trễ thấp ở tải vừa phải}: phần lớn quyết định có trong vài chục mili giây.
+  \item \textbf{Học liên tục với nhãn trễ}: mô hình được cập nhật dần mà không cần huấn luyện
+  lại theo lô; cơ chế nhãn trễ mô phỏng gần đúng thực tế vận hành.
+  \item \textbf{Tái lập được}: toàn bộ hệ thống và bốn thực nghiệm chạy lại được bằng các lệnh
+  \texttt{make} trên một máy.
+  \item \textbf{Chi phí thấp}: chỉ dùng phần mềm mã nguồn mở và một máy laptop.
+\end{itemize}
+
+\textbf{Hạn chế}
+\begin{itemize}
+  \item \textbf{Thông lượng bị giới hạn bởi Python.} Mỗi TaskManager chỉ thực thi mã Python trên
+  một luồng tại một thời điểm (GIL), nên muốn tăng tốc phải thêm tiến trình và tài nguyên.
+  \item \textbf{Mô hình còn đơn giản}: chỉ dùng đặc trưng của từng giao dịch, chưa có lịch sử
+  chi tiêu theo thẻ.
+  \item \textbf{Trạng thái mô hình không bền vững}: mô hình mất khi TaskManager khởi động lại
+  (Mục~\ref{sec:mo_hinh}).
+  \item \textbf{Đánh giá chưa tách tập}: ngưỡng quyết định được chọn và đánh giá trên cùng tập
+  fraudTrain; tập fraudTest chưa được dùng.
+  \item \textbf{Luật chưa được đánh giá đúng}: dữ liệu tổng hợp Sparkov không có vị trí thật và
+  thời điểm báo mất thẻ, nên luật di chuyển bất khả thi và danh sách đen cho kết quả kém.
+  \item \textbf{Chưa kiểm chứng khả năng xử lý lại}: chưa có thực nghiệm phát lại log vào một
+  phiên bản job mới, cũng chưa thử khôi phục sau sự cố để đo số bản ghi trùng được loại.
+  \item \textbf{Nhãn mô phỏng còn lý tưởng}: mọi giao dịch đều có nhãn và nhãn đến sau đúng
+  \num{7} ngày; trong thực tế, chỉ giao dịch gian lận được báo cáo, với độ trễ thay đổi.
+  \item \textbf{Chưa có tính sẵn sàng cao}: mỗi thành phần chỉ có một nút, và các phép đo chỉ
+  thực hiện trên một máy với số lần lặp hạn chế.
+\end{itemize}
+
+\section{Các giải pháp trong thực tế}
+\label{sec:thuc_te}
+Bài toán phát hiện gian lận thẻ theo thời gian thực đã được giải quyết ở quy mô lớn trong cả
+công nghiệp và nghiên cứu. So với nguyên mẫu của nhóm, các giải pháp này có một số điểm đáng
+chú ý:
+\begin{itemize}
+  \item \textbf{Hệ thống của tổ chức thẻ và ngân hàng.} Các tổ chức thẻ quốc tế như Visa và
+  Mastercard, cùng các sản phẩm thương mại như FICO Falcon Fraud Manager~\cite{fico2026falcon}, chấm điểm rủi ro cho
+  từng giao dịch ngay trong quá trình phê duyệt. Điểm khác biệt lớn nhất so với nguyên mẫu là
+  dữ liệu: các hệ thống này học từ lượng giao dịch rất lớn trên toàn mạng lưới và xây dựng
+  \emph{hồ sơ hành vi theo từng thẻ}, điều mà mô hình của nhóm chưa có.
+  \item \textbf{Nền tảng thanh toán trực tuyến.} Các dịch vụ như Stripe Radar~\cite{stripe2026radar} kết hợp mô hình
+  học máy với \emph{luật do người dùng tự định nghĩa}, tương tự cách nhóm kết hợp luật với mô
+  hình, nhưng luật được người vận hành điều chỉnh theo nghiệp vụ thay vì cố định.
+  \item \textbf{Mô hình mạnh hơn cho dữ liệu dạng bảng.} Trong thực tế, các mô hình cây tăng cường
+  như XGBoost~\cite{chen2016xgboost} được dùng rộng rãi cho dữ liệu giao dịch, thường cho độ
+  chính xác cao hơn hồi quy logistic, đổi lại chi phí suy luận và cập nhật lớn hơn.
+  \item \textbf{Nghiên cứu học thuật.} Các công trình về nhãn trễ và khung xử lý luồng như SCARFF
+  đã được giới thiệu ở Mục~\ref{sec:lien_quan}. So với chúng, điểm khác biệt chính của nguyên mẫu
+  là xử lý từng bản ghi bằng Flink thay vì micro-batch, nhưng đổi lại bị giới hạn bởi GIL do viết
+  toán tử bằng Python thay vì Java hoặc Scala.
+\end{itemize}
 
 \section{Hướng phát triển}
 \label{sec:huong_phat_trien}
-Tiếp theo, chạy lặp E1 trên cụm nhiều máy; lưu trọng số và bộ đệm mô hình trong Flink state;
-bổ sung lịch sử theo thẻ; rồi đánh giá luật trên dữ liệu có thời điểm báo cáo và vị trí
-đáng tin cậy. Hiệu chỉnh ngưỡng theo chi phí review, decline và bỏ sót, sau đó lặp E1--E4
-để báo cáo độ biến thiên.
+Dựa trên các hạn chế và giải pháp thực tế ở trên, nhóm đề xuất các hướng sau:
+\begin{itemize}
+  \item \textbf{Tăng thông lượng}: chuyển các toán tử nóng sang Java hoặc Flink SQL, hoặc chạy
+  trên cụm nhiều máy để vượt giới hạn GIL.
+  \item \textbf{Cải thiện mô hình}: bổ sung đặc trưng theo thẻ (tần suất, số tiền so với trung
+  bình) và thử nghiệm các mô hình cây tăng cường.
+  \item \textbf{Bền vững trạng thái}: lưu trọng số và bộ đệm của mô hình trong trạng thái do
+  Flink quản lý để khôi phục được sau sự cố.
+  \item \textbf{Đánh giá trên dữ liệu thực tế hơn}: dùng dữ liệu có vị trí và thời điểm báo mất
+  thẻ đáng tin cậy để đánh giá lại các luật.
+  \item \textbf{Ngưỡng theo chi phí}: chọn ngưỡng dựa trên chi phí của việc kiểm tra thủ công,
+  từ chối nhầm và bỏ sót gian lận, rồi lặp lại E1--E4 nhiều lần để báo cáo độ biến thiên.
+\end{itemize}
