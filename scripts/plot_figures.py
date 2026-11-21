@@ -205,8 +205,8 @@ def plot_e3_confusion_matrix(summary_json: Path, out_path: Path) -> None:
     labels = [["TN", "FP"], ["FN", "TP"]]
 
     fig, ax = plt.subplots(figsize=(6, 5))
-    cax = ax.matshow(matrix, cmap="Blues", alpha=0.8)
-    fig.colorbar(cax)
+    # No colorbar: every cell shows its count, and the bar's offset text overlapped the labels.
+    ax.matshow(matrix, cmap="Blues", alpha=0.8)
 
     for i in range(2):
         for j in range(2):
@@ -218,8 +218,8 @@ def plot_e3_confusion_matrix(summary_json: Path, out_path: Path) -> None:
 
     ax.set_xticks([0, 1])
     ax.set_yticks([0, 1])
-    ax.set_xticklabels(["Approved", "Flagged (Review/Decline)"])
-    ax.set_yticklabels(["Legitimate", "Fraud"])
+    ax.set_xticklabels([translate(t) for t in ("Approved", "Flagged (Review/Decline)")])
+    ax.set_yticklabels([translate(t) for t in ("Legitimate", "Fraud")])
     ax.set_xlabel("Pipeline Decision", labelpad=10)
     ax.set_ylabel("Ground Truth Label", labelpad=10)
     ax.set_title("E3: Confusion Matrix (Flagged vs Ground Truth)", pad=15)
@@ -271,7 +271,11 @@ def plot_e4_rules_bloom(summary_json: Path, out_path: Path) -> None:
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5))
     bars = ax1.bar(rules, [alerts[r]["rate"] * 100 for r in rules], color="tab:blue")
-    ax1.bar_label(bars, labels=[f"precision {alerts[r]['precision']:.1%}" for r in rules], fontsize=9)
+    ax1.bar_label(
+        bars, labels=[f"precision {alerts[r]['precision']:.1%}" for r in rules], fontsize=12, padding=3
+    )
+    rates_pct = [alerts[r]["rate"] * 100 for r in rules]
+    ax1.set_ylim(min(rates_pct) / 2, max(rates_pct) * 4)  # room for the labels on a log axis
     ax1.set_yscale("log")
     ax1.set_ylabel("Rows alerted (%, log scale)")
     ax1.set_title(f"Alerts per rule ({runs[0]['rows']:,} rows)")
