@@ -7,8 +7,9 @@ Nhóm đã xây dựng một hệ thống phát hiện gian lận theo kiến tr
 đầu đến cuối trên một máy laptop. Đối chiếu với các mục tiêu ở Mục~\ref{sec:muc_tieu}:
 \begin{itemize}
   \item \textbf{Độ trễ --- đạt ở tải vừa phải.} p95 độ trễ quyết định là \num{37} ms ở
-  \num{1000} giao dịch mỗi giây, thấp hơn nhiều so với ngưỡng \num{200} ms. Ngưỡng này bị vượt
-  khi tải lên khoảng \num{1500}--\num{2000} giao dịch mỗi giây.
+  \num{1000} giao dịch mỗi giây khi hệ thống đã ổn định, thấp hơn nhiều so với ngưỡng
+  \num{200} ms; ở lần chạy bắt đầu từ trạng thái nguội, p95 lên tới \num{182} ms và dao động mạnh.
+  Ngưỡng này bị vượt khi tải lên khoảng \num{1500}--\num{2000} giao dịch mỗi giây.
   \item \textbf{Thông lượng --- chưa đạt.} Ba TaskManager đạt ít nhất \num{7200} quyết định mỗi
   giây, thấp hơn mục tiêu \num{10000}, và ở mức này độ trễ đã lên đến vài giây. Một phần nguyên nhân
   là generator chạy chung máy nên không phát đủ tải mục tiêu.
@@ -28,7 +29,7 @@ Nhóm đã xây dựng một hệ thống phát hiện gian lận theo kiến tr
   cả quyết định lẫn phân tích; không phải duy trì hai bản logic như kiến trúc Lambda.
   \item \textbf{Độ trễ thấp ở tải vừa phải}: phần lớn quyết định có trong vài chục mili giây.
   \item \textbf{Học liên tục với nhãn trễ}: mô hình được cập nhật dần mà không cần huấn luyện
-  lại theo lô, và cơ chế nhãn trễ phản ánh đúng thực tế vận hành.
+  lại theo lô; cơ chế nhãn trễ mô phỏng gần đúng thực tế vận hành.
   \item \textbf{Tái lập được}: toàn bộ hệ thống và bốn thực nghiệm chạy lại được bằng các lệnh
   \texttt{make} trên một máy.
   \item \textbf{Chi phí thấp}: chỉ dùng phần mềm mã nguồn mở và một máy laptop.
@@ -46,6 +47,10 @@ Nhóm đã xây dựng một hệ thống phát hiện gian lận theo kiến tr
   fraudTrain; tập fraudTest chưa được dùng.
   \item \textbf{Luật chưa được đánh giá đúng}: dữ liệu tổng hợp Sparkov không có vị trí thật và
   thời điểm báo mất thẻ, nên luật di chuyển bất khả thi và danh sách đen cho kết quả kém.
+  \item \textbf{Chưa kiểm chứng khả năng xử lý lại}: chưa có thực nghiệm phát lại log vào một
+  phiên bản job mới, cũng chưa thử khôi phục sau sự cố để đo số bản ghi trùng được loại.
+  \item \textbf{Nhãn mô phỏng còn lý tưởng}: mọi giao dịch đều có nhãn và nhãn đến sau đúng
+  \num{7} ngày; trong thực tế, chỉ giao dịch gian lận được báo cáo, với độ trễ thay đổi.
   \item \textbf{Chưa có tính sẵn sàng cao}: mỗi thành phần chỉ có một nút, và các phép đo chỉ
   thực hiện trên một máy với số lần lặp hạn chế.
 \end{itemize}

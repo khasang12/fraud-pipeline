@@ -15,14 +15,16 @@ năng học dần từ các nhãn gian lận, vốn chỉ được biết sau nh
 cũng phục vụ việc phân tích và giám sát hệ thống theo thời gian thực.
 
 Kết quả thực nghiệm trên tập dữ liệu Sparkov cho thấy hệ thống \textbf{đáp ứng được mục tiêu
-độ trễ dưới \num{200} ms ở mức tải vừa phải}, khoảng một nghìn giao dịch mỗi giây. Khi tải
+độ trễ dưới \num{200} ms ở mức tải vừa phải}, khoảng một nghìn giao dịch mỗi giây, khi hệ
+thống đã ổn định; ở các lần chạy bắt đầu từ trạng thái nguội, độ trễ có thể vượt ngưỡng. Khi tải
 tăng cao hơn, thông lượng vẫn tăng theo tài nguyên được cấp nhưng độ trễ tăng lên đáng kể, và
 hệ thống \emph{chưa đạt} mục tiêu mười nghìn giao dịch mỗi giây trên một máy. Về chất lượng
 phát hiện, mô hình học máy tốt hơn rõ rệt so với đoán ngẫu nhiên và đóng góp phần lớn vào
 khả năng phát hiện gian lận, trong khi một số luật tỏ ra kém hiệu quả trên dữ liệu tổng hợp.
-Các kết quả này cho thấy kiến trúc Kappa phù hợp với bài toán phát hiện gian lận thời gian
-thực, đồng thời chỉ ra rằng giới hạn hiệu năng chủ yếu nằm ở môi trường thực thi Python của
-job xử lý luồng.
+Các kết quả này cho thấy một kiến trúc Kappa đơn giản có thể đạt độ trễ thấp cho bài toán phát
+hiện gian lận ở mức tải vừa phải, đồng thời chỉ ra rằng giới hạn hiệu năng chủ yếu nằm ở môi
+trường thực thi Python của job xử lý luồng. Khả năng xử lý lại bằng cách phát lại log, một ưu
+điểm cốt lõi của Kappa, chưa được kiểm chứng bằng thực nghiệm.
 
 \vspace{0.5em}
 \noindent\textbf{Từ khóa:} phát hiện gian lận, xử lý luồng, kiến trúc Kappa, Apache Flink,

@@ -101,8 +101,10 @@ Mục~\ref{sec:mo_hinh}.
 
 \section{Học với nhãn trễ}
 \label{sec:nhan_tre}
-Mô hình phải chấm điểm giao dịch \textbf{trước khi biết} giao dịch đó có gian lận hay không. Bộ sinh
-dữ liệu phát nhãn trễ \num{7} ngày theo event time. Vì vậy, khi giao dịch đến, mô hình phải lưu lại đặc trưng của nó; khi nhãn đến sau đó, mô hình
+Mô hình phải chấm điểm giao dịch \textbf{trước khi biết} giao dịch đó có gian lận hay không. Trong thực tế, nhãn chỉ có khi chủ thẻ báo cáo, thường sau nhiều ngày; đây là bài toán học với
+nhãn trễ và trôi khái niệm đã được nghiên cứu trong phát hiện gian lận
+thẻ~\cite{dalpozzolo2018realistic}. Trong đề tài, generator phát nhãn trễ \num{7} ngày theo event
+time. Vì vậy, khi giao dịch đến, mô hình phải lưu lại đặc trưng của nó; khi nhãn đến sau đó, mô hình
 lấy lại đặc trưng tương ứng và cập nhật trọng số. Bộ đệm này cần được giới hạn để kiểm soát bộ
 nhớ, chấp nhận bỏ qua những giao dịch có nhãn đến quá muộn.
 

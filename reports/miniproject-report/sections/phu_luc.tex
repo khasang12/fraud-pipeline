@@ -20,7 +20,7 @@ make up                # start the stack, submit the Flink job
 
 \textbf{Lệnh cho từng thực nghiệm.} Bảng~\ref{tab:tai_lap} liệt kê lệnh tương ứng với mỗi
 thực nghiệm. Thời gian ghi trong bảng là thời gian phát lại dữ liệu, chưa bao gồm thời gian
-khởi động stack. Mỗi lượt chạy cần bắt đầu từ một stack mới (\texttt{make reset up}), vì việc
+khởi động bộ dịch vụ. Mỗi lượt chạy cần bắt đầu từ một bộ dịch vụ mới (\texttt{make reset up}), vì việc
 phát lại dữ liệu đã xử lý sẽ ghi đè các quyết định trước đó.
 
 \begin{table}[H]
@@ -36,11 +36,11 @@ E1 & \texttt{make sweep RATES=1000,2500,5000,10000 STEP=60} & \num{4} phút mỗ
 E1, scaling & \texttt{TM\_REPLICAS=N FLINK\_PARALLELISM=N TASK\_SLOTS=1 TM\_MEM=1400m
 TM\_CPUS=2 make reset up}, rồi \texttt{make sweep LABEL=e1-scale-tmN
 RATES=2500,5000,7500,10000 STEP=45} & \num{3} phút mỗi cấu hình; $N = 1, 2, 3$\\
-E2 & \texttt{make e2} & \num{3} lần $\times$ \num{14} phút; tự reset stack\\
+E2 & \texttt{make e2} & \num{3} lần $\times$ \num{14} phút; tự dựng lại bộ dịch vụ\\
 E3 & \texttt{DATA\_FILE=/data/raw/fraudTrain.csv make replay RATE=2500}, rồi
 \texttt{make eval-e3} & Khoảng \num{10} phút phát lại; không để TaskManager khởi động lại
 \\
-E4 & \texttt{make e4 DATA=data/raw/fraudTrain.csv} & Chạy offline, không cần stack\\
+E4 & \texttt{make e4 DATA=data/raw/fraudTrain.csv} & Chạy offline, không cần bộ dịch vụ\\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -3,7 +3,7 @@
 
 Chương này trình bày cách thiết kế ở Chương~\ref{chap:thiet_ke} được hiện thực thành một
 hệ thống chạy hoàn chỉnh trên một máy laptop. Nội dung lần lượt đi qua bộ dịch vụ Docker
-Compose, bộ sinh dữ liệu, tầng lưu trữ phân tích ClickHouse, dashboard Grafana, gateway mô
+Compose, bộ sinh dữ liệu (generator), tầng lưu trữ phân tích ClickHouse, dashboard Grafana, gateway mô
 phỏng, công cụ thực nghiệm, chiến lược kiểm thử và các lựa chọn bảo mật. Toàn bộ cấu
 hình được quản lý trong kho mã nguồn: sau khi tải tập dữ liệu, hệ thống được khởi chạy chỉ
 bằng hai lệnh \texttt{make env} và \texttt{make up}.
@@ -140,7 +140,7 @@ tương tự thực tế khi chủ thẻ phát hiện và báo cáo gian lận s
     (1,-0.75) -- node[below=6pt, font=\footnotesize] {mô hình phải quyết định cho
     giao dịch A khi chưa biết nhãn của nó} (11,-0.75);
 \end{tikzpicture}
-\caption[Mô phỏng nhãn đến trễ trong generator]{Nhãn của mỗi giao dịch được gửi sau
+\caption[Mô phỏng nhãn trễ trong generator]{Nhãn của mỗi giao dịch được gửi sau
 \num{7} ngày theo event time. Trong khoảng đó, hệ thống chỉ có thể dựa vào luật và mô hình
 đã học từ các nhãn cũ hơn.}
 \label{fig:nhan_tre}
@@ -333,7 +333,7 @@ Script & Dùng cho & Chức năng\\
 \midrule
 \texttt{sweep.py} & E1, E2 & Phát lại dữ liệu theo từng mức tải trong khi gateway đo song
 song; ghi \texttt{steps.csv}, backlog và \texttt{docker stats} sau mỗi \num{5} giây.\\
-\texttt{e2\_repeats.sh} & E2 & Thực hiện ba lần quét tải, mỗi lần trên một stack mới; xuất
+\texttt{e2\_repeats.sh} & E2 & Thực hiện ba lần quét tải, mỗi lần trên một bộ dịch vụ mới; xuất
 độ trễ theo từng giây trước khi lệnh reset xóa dữ liệu ClickHouse.\\
 \texttt{e2\_summary.py} & E2 & Gộp kết quả ba lần chạy bằng trung vị, vì đuôi độ trễ xuất
 hiện thành từng đợt.\\
@@ -348,7 +348,7 @@ cảnh báo theo từng luật và \acrshort{fpr}.\\
 \end{tabular}
 \end{table}
 
-\textbf{Mỗi lần quét tải đều chạy trên một stack mới} (\texttt{make reset up}). Nếu phát lại
+\textbf{Mỗi lần quét tải đều chạy trên một bộ dịch vụ mới} (\texttt{make reset up}). Nếu phát lại
 các dòng dữ liệu mà hệ thống đã xử lý, trạng thái của từng thẻ đã chứa các giao dịch của lần
 chạy trước, nên các luật phát hiện đánh giá lại những giao dịch này trong một ngữ cảnh khác;
 đồng thời \texttt{ReplacingMergeTree} thay quyết định cũ bằng quyết định mới. Khi đó, số liệu
@@ -366,7 +366,7 @@ Chiến lược kiểm thử được chia thành ba tầng:
   \texttt{contracts/schemas/} khớp với các dataclass trong gói \texttt{contracts}. Schema được
   xem là đóng băng; mọi thay đổi phá vỡ tương thích phải được thực hiện qua một topic mới
   \texttt{*.v2}.
-  \item \textbf{Kiểm thử end-to-end} (\texttt{make smoke}) dựng toàn bộ stack, phát lại
+  \item \textbf{Kiểm thử end-to-end} (\texttt{make smoke}) dựng toàn bộ bộ dịch vụ, phát lại
   \num{100} dòng dữ liệu và kiểm tra rằng có đúng \num{100} quyết định xuất hiện trên
   \texttt{decisions.v1}.
 \end{itemize}

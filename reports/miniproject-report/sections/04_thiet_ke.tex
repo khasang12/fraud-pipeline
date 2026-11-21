@@ -22,11 +22,11 @@ Hai đường dùng chung một nguồn dữ liệu, nên không có logic nào 
 \centering
 \begin{tikzpicture}[
   comp/.style={draw, rounded corners=3pt, align=center, font=\small, fill=white,
-    minimum height=1.2cm, text width=2.8cm},
+    minimum height=1.2cm, text width=2.8cm, execute at begin node={\hyphenpenalty=10000}},
   topic/.style={draw, font=\footnotesize, minimum width=2.6cm, minimum height=0.55cm,
     fill=gray!8},
   inner/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, fill=white,
-    text width=3.3cm, minimum height=1.05cm},
+    text width=3.3cm, minimum height=1.05cm, execute at begin node={\hyphenpenalty=10000}},
   arr/.style={-Stealth, thick},
   dec/.style={-Stealth, very thick, blue!65!black},
   lab/.style={-Stealth, thick, dashed, orange!80!black},
@@ -46,8 +46,8 @@ Hai đường dùng chung một nguồn dữ liệu, nên không có logic nào 
   label={[font=\small\bfseries]above:Kafka}] (kafka) {};
 % flink
 \node[inner] (rules) at (9.6,2.15) {\textbf{Luật phát hiện}\\velocity, di chuyển, danh sách đen};
-\node[inner] (model) at (9.6,0.3)  {\textbf{Mô hình}\\hồi quy logistic trực tuyến};
-\node[inner] (dec)   at (9.6,-1.6) {\texttt{decide()}\\approve, review, decline};
+\node[inner] (model) at (9.6,0.3)  {\textbf{Mô hình}\\hồi quy logistic\\trực tuyến};
+\node[inner] (dec)   at (9.6,-1.6) {\texttt{decide()}\\approve, review,\\decline};
 \node[draw, thick, rounded corners=3pt, fit=(rules)(dec), inner sep=6pt,
   label={[font=\small\bfseries, align=center]above:Job Flink}] (flink) {};
 \begin{scope}[on background layer]
@@ -55,14 +55,13 @@ Hai đường dùng chung một nguồn dữ liệu, nên không có logic nào 
 \end{scope}
 \node[font=\scriptsize, align=center, below=2pt] at (flink.south) {trạng thái theo thẻ, checkpoint mỗi \num{10} s};
 % analytics
-\node[comp] (ch) at (4.6,-4.8) {\textbf{ClickHouse}\\\footnotesize Kafka engine, MV,\\
-  \footnotesize view độ trễ};
+\node[comp] (ch) at (4.6,-4.8) {\textbf{ClickHouse}\\\footnotesize Kafka engine,\\
+  \footnotesize MV, view độ trễ};
 \node[comp] (gf) at (9.6,-4.8) {\textbf{Grafana}\\\footnotesize dashboard trực tiếp,\\
   \footnotesize làm mới \num{1}--\num{2} s};
 % arrows
 \draw[dec] (gen.east) -- (tx.west);
 \draw[lab] ([yshift=-0.3cm]gen.east) -- (lb.west);
-\node[font=\scriptsize, orange!80!black] at (2.75,0.62) {nhãn sau \num{7} ngày};
 \draw[dec] (gw.north east) -- (tx.west);
 \draw[dec] (dc.west) -- (gw.east);
 \draw[dec] (tx.east) -- (flink.west |- tx.east);

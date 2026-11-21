@@ -19,7 +19,7 @@ Mọi thực nghiệm dùng chung các điều kiện sau:
   chỉ ảnh hưởng đến độ trễ chứ không ảnh hưởng đến các quyết định được chấm điểm.
   \item \textbf{Danh sách đen:} tắt trong E1--E3, vì một thẻ nằm trong danh sách sẽ bị gắn cờ ở
   mọi giao dịch; E4 đánh giá Bloom filter riêng ở chế độ offline.
-  \item \textbf{Tái lập:} mỗi lượt chạy bắt đầu từ một stack mới với dữ liệu trống; lệnh cụ thể
+  \item \textbf{Tái lập:} mỗi lượt chạy bắt đầu từ một bộ dịch vụ mới với dữ liệu trống; lệnh cụ thể
   nằm ở
   Phụ lục~\ref{app:tai_lap}.
 \end{itemize}
@@ -53,10 +53,11 @@ có làm thông lượng tăng tương ứng hay không, và một máy đạt �
 \subsection{Kết quả}
 Bảng~\ref{tab:e1_scaling} và Hình~\ref{fig:e1_scaling} trình bày kết quả. Một TaskManager
 duy trì khoảng \textbf{\num{3200} quyết định mỗi giây}; ba TaskManager đạt \textbf{ít nhất
-\num{7200} quyết định mỗi giây}. Với ba TaskManager, hệ thống theo kịp mọi mức tải mà generator
-phát được, nhưng generator không đạt mức mục tiêu: nó chỉ phát \num{3705}/s ở mức \num{5000},
-\num{6409}/s ở mức \num{7500} và \num{7772}/s ở mức \num{10000}, khi job xử lý khoảng \num{93}\%
-lượng nhận vào. Đây cũng là lý do đường ba TaskManager trong Hình~\ref{fig:e1_scaling} nằm dưới
+\num{7200} quyết định mỗi giây}. Ba TaskManager theo kịp tải đến mức mục tiêu \num{7500}/s. Ở
+mức \num{10000}/s, generator chỉ phát được \num{7772}/s và job xử lý kịp khoảng \num{93}\%
+lượng đó, tức khoảng \num{7238}/s; đây là nguồn của con số thông lượng duy trì. Generator cũng
+không đạt mức mục tiêu ở các bước trước: nó chỉ phát \num{3705}/s ở mức \num{5000} và
+\num{6409}/s ở mức \num{7500}. Đây cũng là lý do đường ba TaskManager trong Hình~\ref{fig:e1_scaling} nằm dưới
 đường hai TaskManager ở mức \num{5000}: tải thực phát vào thấp hơn. Ở lượt cơ sở, năng lực duy trì của một TaskManager là
 \num{3000}--\num{3300} quyết định mỗi giây, và hệ thống theo kịp mức \num{2500}/s ở hai trong ba
 lần lặp.
@@ -78,7 +79,7 @@ TaskManager & Mức tải mục tiêu cao nhất theo kịp & Thông lượng du
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.85\textwidth]{fig_e1_scaling.png}
+\includegraphics[width=0.78\textwidth]{fig_e1_scaling.png}
 \caption[E1: thông lượng theo số TaskManager]{Thông lượng xử lý và p95 độ trễ quyết định theo
 từng mức tải, mỗi đường ứng với một số TaskManager.}
 \label{fig:e1_scaling}
@@ -114,7 +115,7 @@ tả hành vi của độ trễ khi hệ thống bắt đầu quá tải.
   \item Một TaskManager với \num{3} CPU và cấu hình bộ nhớ mặc định.
   \item Bảy mức tải: \num{250}, \num{500}, \num{1000}, \num{1500}, \num{2000}, \num{2500} và
   \num{3000} giao dịch mỗi giây, mỗi mức \num{120} giây.
-  \item Lặp lại \textbf{ba lần}, mỗi lần trên một stack mới. Kết quả báo cáo là \emph{trung vị}
+  \item Lặp lại \textbf{ba lần}, mỗi lần trên một bộ dịch vụ mới. Kết quả báo cáo là \emph{trung vị}
   của ba lần, vì đuôi độ trễ thường xuất hiện thành từng đợt trong một lần chạy.
   \item \textbf{Độ trễ quyết định} được tính trong ClickHouse từ lúc giao dịch được gửi đến lúc
   job ra quyết định. Song song, gateway gửi \num{50} giao dịch thăm dò mỗi giây và đo
@@ -151,7 +152,7 @@ Tải/s & p50 & p95 & p99 & Gateway p99 & Fail open & Theo kịp\\
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.85\textwidth]{fig_e2_latency.png}
+\includegraphics[width=0.78\textwidth]{fig_e2_latency.png}
 \caption[E2: độ trễ quyết định theo tải]{Các phân vị độ trễ quyết định và tỉ lệ fail open của
 gateway theo tải đầu vào.}
 \label{fig:e2_latency}
@@ -159,14 +160,19 @@ gateway theo tải đầu vào.}
 
 \subsection{Phân tích}
 \begin{itemize}
-  \item \textbf{Mục tiêu \num{200} ms đạt được đến khoảng \num{1000} giao dịch mỗi giây.} Ở mức
-  này, trung vị của p95 và p99 đều nằm dưới ngưỡng; tuy vậy p99 dao động từ \num{106} ms đến
-  \num{1400} ms giữa các lần lặp, cho thấy đuôi độ trễ chưa ổn định.
+  \item \textbf{Mục tiêu \num{200} ms đạt được đến khoảng \num{1000} giao dịch mỗi giây, nhưng chưa
+  ổn định.} Ở mức này, trung vị của p95 và p99 đều nằm dưới ngưỡng; tuy vậy p99 dao động từ
+  \num{106} ms đến \num{1400} ms giữa các lần lặp. Lượt cơ sở của E1, với cùng cấu hình, đo được
+  p95 trung vị \num{182} ms ở \num{1000}/s, dao động \num{145}--\num{1049} ms. Khác biệt chính là
+  điều kiện chạy: ở lượt cơ sở, \num{1000}/s là bước đầu tiên, dài \num{60} giây, bắt đầu từ trạng
+  thái nguội; còn trong E2, hệ thống đã qua hai bước \num{250} và \num{500}/s, mỗi bước
+  \num{120} giây. Vì vậy, mục tiêu \num{200} ms chỉ nên được xem là đạt khi hệ thống đã ấm máy.
   \item \textbf{Điểm gãy nằm giữa \num{1500} và \num{2000} giao dịch mỗi giây}, tức khoảng
   một nửa đến hai phần ba năng lực duy trì đo ở E1 (\num{3000}--\num{3300} giao dịch mỗi giây với
-  cùng cấu hình). Đây là một quan sát thực nghiệm: hệ thống chưa quá tải, nhưng khi mức sử dụng
-  tăng, hàng đợi và các đợt chậm làm đuôi độ trễ tăng vọt. Mỗi giao dịch còn kèm một nhãn, nên
-  toán tử xử lý gấp đôi số thông điệp so với số giao dịch.
+  cùng cấu hình). Năng lực này đã được đo khi nhãn chạy song song, nên đã tính cả nhãn. Như vậy ở
+  \num{2000}/s, mức sử dụng vào khoảng \num{60}--\num{67}\%: hệ thống chưa quá tải, nhưng khi mức
+  sử dụng tăng dần về \num{1}, thời gian chờ trong hàng đợi tăng rất nhanh và các đợt chậm làm
+  đuôi độ trễ tăng vọt.
   \item \textbf{Từ \num{2500}/s trở lên, các con số không còn ổn định.} Ở \num{3000}/s, p95 trung vị
   (\num{780} ms) thấp hơn ở \num{2500}/s chỉ vì chỉ hai trong ba lần chạy theo kịp tải, và p99
   dao động từ \num{0.8} đến \num{33} giây giữa các lần lặp; vùng này thể hiện quá tải chứ không phải
@@ -189,7 +195,7 @@ thành phần nào thực sự có ích.
 
 \subsection{Cách thiết lập}
 \textbf{Luồng ra quyết định.} Để hiểu các cách đánh giá bên dưới, cần nắm cách hệ thống tạo ra
-một quyết định. Hình~\ref{fig:e3_luong} mô tả trình tự xử lý một giao dịch trong job Flink:
+một quyết định. Trình tự xử lý một giao dịch trong job Flink (Hình~\ref{fig:flink_job}) như sau:
 \begin{enumerate}
   \item Ba \textbf{luật} xét giao dịch dựa trên lịch sử của thẻ và sinh ra không, một hoặc
   nhiều \emph{cảnh báo} (định nghĩa chi tiết ở Mục~\ref{sec:detectors}):
@@ -209,38 +215,6 @@ một quyết định. Hình~\ref{fig:e3_luong} mô tả trình tự xử lý m�
   \item Bảy ngày sau theo event time, nhãn của giao dịch đến và mô hình cập nhật trọng số.
 \end{enumerate}
 
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  lane/.style={draw, rounded corners=2pt, font=\small, minimum width=2.5cm,
-    minimum height=0.8cm, fill=white, align=center},
-  msg/.style={-Stealth, thick},
-  ret/.style={-Stealth, thick, dashed},
-  lab/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center, yshift=2pt},
-  act/.style={draw, fill=gray!15, minimum width=0.25cm}]
-\node[lane] (k)  at (0,0)    {Kafka\\\scriptsize\texttt{transactions.v1}};
-\node[lane] (r)  at (3.3,0)  {Luật phát hiện\\\scriptsize(3 luật)};
-\node[lane] (m)  at (6.6,0)  {Mô hình\\\scriptsize hồi quy logistic};
-\node[lane] (d)  at (9.9,0)  {\texttt{decide()}\\\scriptsize kết hợp};
-\node[lane] (o)  at (13.2,0) {Kafka\\\scriptsize\texttt{decisions.v1}};
-\foreach \n in {k,r,m,d,o} \draw[dashed, gray] (\n.south) -- ++(0,-7.6);
-\draw[msg] (0,-1.2) -- node[lab, above] {giao dịch} (3.3,-1.2);
-\draw[ret] (3.3,-1.9) -- node[lab, above] {cảnh báo (0..n)} (9.9,-1.9);
-\draw[msg] (0,-2.7) -- node[lab, above, pos=0.25] {giao dịch} (6.6,-2.7);
-\draw[ret] (6.6,-3.4) -- node[lab, above] {điểm rủi ro} (9.9,-3.4);
-\node[draw, rounded corners=2pt, fill=yellow!12, font=\scriptsize, align=left, anchor=west]
-  at (7.3,-4.6) {điểm $\ge \num{0.65}$: \texttt{decline}\\
-  cảnh báo hoặc điểm $\ge \num{0.10}$: \texttt{review}\\
-  còn lại: \texttt{approve}};
-\draw[msg] (9.9,-6.3) -- node[lab, above] {quyết định\\điểm, lý do} (13.2,-6.3);
-\draw[msg, orange!80!black] (0,-7.0) -- node[lab, above, pos=0.6]
-  {nhãn, $+7$ ngày (\texttt{labels.v1})} (6.6,-7.0);
-\node[font=\scriptsize, orange!80!black, anchor=west] at (6.75,-7.35) {cập nhật trọng số};
-\end{tikzpicture}
-\caption[E3: trình tự ra quyết định cho một giao dịch]{Trình tự ra quyết định cho một giao dịch
-trong job Flink. Luật và mô hình chạy độc lập; \texttt{decide()} kết hợp kết quả của cả hai.}
-\label{fig:e3_luong}
-\end{figure}
 
 \textbf{Bốn cách đánh giá.} Từ cùng một tập quyết định, E3 tính chỉ số theo bốn cách gắn cờ để
 tách riêng đóng góp của từng thành phần:
@@ -257,7 +231,7 @@ tách riêng đóng góp của từng thành phần:
 
 \textbf{Điều kiện chạy.}
 \begin{itemize}
-  \item Phát lại toàn bộ tập dữ liệu một lần ở mức \num{2500} giao dịch mỗi giây, nhãn đến trễ
+  \item Phát lại toàn bộ tập dữ liệu một lần ở mức \num{2500} giao dịch mỗi giây, nhãn trễ
   \num{7} ngày theo event time. Tuần đầu tiên, khi mô hình chưa nhận nhãn nào, vẫn được tính
   vào kết quả.
   \item Quyết định được nối với nhãn trong ClickHouse; các giao dịch thăm dò và giao dịch minh
@@ -368,7 +342,7 @@ Luật & Cảnh báo & Tỉ lệ giao dịch & Precision\\
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.85\textwidth]{fig_e4_rules_bloom.png}
+\includegraphics[width=0.78\textwidth]{fig_e4_rules_bloom.png}
 \caption[E4: cảnh báo theo luật và FPR Bloom filter]{Tỉ lệ giao dịch bị cảnh báo theo từng luật
 (thang log, trái) và FPR của Bloom filter ở hai mức số phần tử (phải).}
 \label{fig:e4_rules_bloom}

@@ -115,7 +115,9 @@ chung API cho lô và luồng & đầu vào và đầu ra đều là Kafka; khô
 \end{tabular}
 \end{table}
 
-Nhóm chọn \textbf{Apache Flink}~\cite{carbone2015flink} vì ba lý do:
+Kafka~\cite{kreps2011kafka} là lựa chọn phổ biến cho tầng log, còn Spark Structured Streaming
+được mô tả chi tiết trong~\cite{armbrust2018structured}. Nhóm chọn \textbf{Apache
+Flink}~\cite{carbone2015flink} vì ba lý do:
 \begin{itemize}
   \item \textbf{Xử lý từng bản ghi}, nên độ trễ ở mức mili giây, phù hợp ngân sách \num{200} ms.
   \item \textbf{Trạng thái theo khóa} được quản lý sẵn và khôi phục bằng checkpoint
@@ -127,7 +129,8 @@ Nhóm chọn \textbf{Apache Flink}~\cite{carbone2015flink} vì ba lý do:
 
 \section{Các hướng tiếp cận phát hiện gian lận}
 \label{sec:lien_quan}
-Các hệ thống phát hiện gian lận thẻ có thể chia thành ba nhóm:
+Các tổng quan về phát hiện gian lận~\cite{bolton2002statistical, abdallah2016survey} chia các hệ
+thống phát hiện gian lận thẻ thành ba nhóm chính:
 \begin{itemize}
   \item \textbf{Hệ dựa trên luật:} chuyên gia định nghĩa các quy tắc, ví dụ ``quá nhiều giao dịch
   trong một giờ''. Ưu điểm là dễ giải thích và triển khai nhanh; nhược điểm là khó bao quát các
@@ -136,7 +139,7 @@ Các hệ thống phát hiện gian lận thẻ có thể chia thành ba nhóm:
   đã gán nhãn rồi triển khai để chấm điểm. Cách này cho độ chính xác cao nhưng chậm thích nghi
   khi hành vi gian lận thay đổi.
   \item \textbf{Mô hình học trực tuyến:} mô hình cập nhật liên tục khi nhãn mới đến. Thách thức
-  chính là \textbf{nhãn đến trễ} (delayed labels) và \textbf{trôi khái niệm} (concept drift), hai vấn đề đã được nghiên cứu kỹ trong
+  chính là nhãn trễ và \textbf{trôi khái niệm} (concept drift), hai vấn đề đã được nghiên cứu kỹ trong
   bài toán gian lận thẻ~\cite{dalpozzolo2018realistic}.
 \end{itemize}
 

@@ -55,7 +55,8 @@ bằng số liệu đo đạc thực tế, mức độ trễ, thông lượng v�
   \textbf{nhỏ hơn \num{200} ms}. Độ trễ quyết định được tính từ lúc giao dịch được gửi
   (\texttt{produced\_at}) đến lúc job ra quyết định (\texttt{decided\_at}).
   \item \textbf{Thông lượng} (throughput): xử lý \textbf{\num{10000} giao dịch đầu vào mỗi giây}.
-  \item \textbf{Chất lượng phát hiện:} đo precision, recall và PR-AUC của các luật và của
+  \item \textbf{Chất lượng phát hiện:} đo precision, recall và PR-AUC (định nghĩa ở
+  Mục~\ref{sec:do_do}) của các luật và của
   mô hình so với nhãn thật.
 \end{itemize}
 Các mục tiêu trên phải đạt được trong một \emph{ràng buộc} về phần cứng: toàn bộ hệ thống
@@ -110,9 +111,9 @@ Bảng~\ref{tab:phan_cong} trình bày phân công công việc giữa ba thành
 Thành viên & Phần hệ thống & Chương báo cáo\\
 \midrule
 Kha Sang & hạ tầng Docker Compose, schema contract, generator, ClickHouse, Grafana, công cụ
-thực nghiệm & Tóm tắt, 1, 5, phụ lục\\
-Nguyễn Văn Tâm & các luật phát hiện, hàm \texttt{decide()}, gateway & 2, 4\\
-Lê Đức Phương & mô hình học trực tuyến, thực nghiệm E1--E4 & 3, 6, 7\\
+thực nghiệm; thực nghiệm E1 & Tóm tắt, 1, 5, phụ lục\\
+Nguyễn Văn Tâm & các luật phát hiện, hàm \texttt{decide()}, gateway; thực nghiệm E2, E4 & 2, 4\\
+Lê Đức Phương & mô hình học trực tuyến; thực nghiệm E3 và tổng hợp kết quả E1--E4 & 3, 6, 7\\
 \bottomrule
 \end{tabular}
 \end{table}
