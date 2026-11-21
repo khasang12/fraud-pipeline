@@ -13,12 +13,12 @@ Hệ thống theo kiến trúc Kappa, trong đó \textbf{Kafka là log chung} ch
   \item \textbf{Đường quyết định, dưới \num{200} ms:} giao dịch từ \texttt{transactions.v1} đi vào
   job Flink; job ra quyết định và ghi vào \texttt{decisions.v1}, nơi gateway thanh toán đọc kết
   quả.
-  \item \textbf{Đường phân tích, khoảng \num{1} giây:} ClickHouse đọc mọi topic trực tiếp từ Kafka
+  \item \textbf{Đường phân tích, dưới \num{1} giây đến khi truy vấn được:} ClickHouse đọc mọi topic trực tiếp từ Kafka
   và lưu lại để Grafana hiển thị và để chấm điểm thực nghiệm.
 \end{itemize}
 Hai đường dùng chung một nguồn dữ liệu, nên không có logic nào bị viết hai lần.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[
   comp/.style={draw, rounded corners=3pt, align=center, font=\small, fill=white,
@@ -75,7 +75,7 @@ Hai đường dùng chung một nguồn dữ liệu, nên không có logic nào 
 \begin{scope}[shift={(-1.2,-6.6)}, font=\scriptsize]
   \draw[dec] (0,0) -- (0.8,0); \node[anchor=west] at (0.9,0) {đường quyết định: p95 dưới \num{200} ms đến \num{1000} giao dịch/s};
   \draw[lab] (0,-0.4) -- (0.8,-0.4); \node[anchor=west] at (0.9,-0.4) {nhãn trễ: mô hình học sau \num{7} ngày};
-  \draw[ana] (0,-0.8) -- (0.8,-0.8); \node[anchor=west] at (0.9,-0.8) {đường phân tích: khoảng \num{1} s từ sự kiện đến dashboard};
+  \draw[ana] (0,-0.8) -- (0.8,-0.8); \node[anchor=west] at (0.9,-0.8) {đường phân tích: khoảng \num{0.3} s đến khi truy vấn được, cộng chu kỳ làm mới \num{1}--\num{2} s};
 \end{scope}
 \end{tikzpicture}
 \caption[Kiến trúc hệ thống]{Kiến trúc hệ thống. Generator và gateway ghi giao dịch vào Kafka;
@@ -202,7 +202,7 @@ báo cáo\\
 \end{tabular}
 \end{table}
 
-\textbf{Velocity (tần suất giao dịch).} \emph{Định nghĩa:} với mỗi giao dịch mới, luật đếm số
+\textbf{Tần suất giao dịch} (velocity). \emph{Định nghĩa:} với mỗi giao dịch mới, luật đếm số
 giao dịch của cùng thẻ trong \num{1} giờ gần nhất, tính cả giao dịch hiện tại; nếu số này
 \textbf{lớn hơn \num{4}}, giao dịch hiện tại bị cảnh báo. Ý tưởng là kẻ gian thường tiêu tiền
 dồn dập trước khi thẻ bị khóa. Để đếm, luật lưu thời điểm các giao dịch trong \textbf{cửa sổ trượt} (sliding window)
@@ -234,8 +234,7 @@ bằng khoảng cách chia cho khoảng thời gian giữa hai lần; nếu tố
 nhau trong thời gian quá ngắn, nên rất có thể thẻ đã bị sao chép. Luật chỉ xét giao dịch quẹt
 thẻ trực tiếp, vì giao dịch trực
 tuyến không gắn với vị trí của chủ thẻ. Khoảng cách giữa hai lần quẹt được tính theo công thức
-haversine trên mặt cầu; nếu tốc độ suy ra vượt \num{900} km/h, tức nhanh hơn máy bay thương
-mại, luật sinh cảnh báo. Một giao dịch đến sai thứ tự không được thay thế vị trí mới hơn trong
+haversine trên mặt cầu; ngưỡng \num{900} km/h tương ứng tốc độ của máy bay thương mại. Một giao dịch đến sai thứ tự không được thay thế vị trí mới hơn trong
 trạng thái.
 
 \textbf{Danh sách đen (blacklist).} \emph{Định nghĩa:} giao dịch bị cảnh báo nếu mã thẻ
@@ -334,10 +333,10 @@ Trong quá trình xây dựng, nhóm đưa ra một số lựa chọn có ảnh 
 \begin{itemize}
   \item \textbf{Không dùng watermark.} Job không có cửa sổ hay bộ hẹn giờ theo event time, nên
   watermark không thay đổi quyết định nào; các luật đọc trực tiếp event time của từng giao
-  dịch. Bỏ watermark loại được hai toán tử Python trên mỗi bản ghi và \emph{tăng năng lực từ
+  dịch. Bỏ watermark loại được hai toán tử Python trên mỗi bản ghi và \emph{tăng thông lượng từ
   \num{2222} lên \num{3514} quyết định mỗi giây} (đo trên \num{200000} dòng đầu của fraudTrain, một
-  TaskManager, nhãn chạy song song; con số này cao hơn năng lực \num{3000}--\num{3300} quyết định
-  mỗi giây đo ở E1 vì lượt đo ngắn và không có gateway chạy song song).
+  TaskManager, nhãn chạy song song; con số này cao hơn thông lượng duy trì \num{3000}--\num{3300}
+  quyết định mỗi giây đo ở E1, có thể do điều kiện đo khác nhau).
   \item \textbf{Mô hình nằm ngoài trạng thái của Flink} (Mục~\ref{sec:mo_hinh}).
   \item \textbf{Không luật nào tự từ chối giao dịch.} Di chuyển bất khả thi có precision chỉ
   khoảng \num{1}\% trên dữ liệu Sparkov, còn danh sách đen có precision gần tỉ lệ nền; vì vậy cả

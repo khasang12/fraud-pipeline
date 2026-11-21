@@ -35,7 +35,7 @@ của một quyết định giảm dần theo thời gian}, nên độ trễ đ�
 \section{Kiến trúc Lambda và Kappa}
 \label{sec:lambda_kappa}
 
-\textbf{Kiến trúc Lambda}~\cite{marz2015bigdata} muốn có cả tốc độ lẫn độ chính xác bằng
+\textbf{Kiến trúc Lambda}~\cite{marz2015bigdata} muốn có kết quả vừa nhanh vừa chính xác bằng
 cách chạy song song hai nhánh (Hình~\ref{fig:lambda}):
 \begin{itemize}
   \item \textbf{Batch layer} tính lại kết quả từ toàn bộ lịch sử: chính xác nhưng trễ nhiều giờ.
@@ -47,7 +47,7 @@ Theo thời gian, hai bản dễ lệch nhau, dẫn đến hai bộ lỗi và nh
 
 \begin{figure}[H]
 \centering
-\resizebox{0.7\textwidth}{!}{\input{../seminar-slides/figures/lambda}}
+\resizebox{0.9\textwidth}{!}{\input{../seminar-slides/figures/lambda}}
 \caption[Kiến trúc Lambda]{Kiến trúc Lambda: hai nhánh batch và speed chạy song song, serving
 layer gộp kết quả. Cùng một logic tồn tại ở hai nơi.}
 \label{fig:lambda}
@@ -123,8 +123,11 @@ Flink}~\cite{carbone2015flink} vì ba lý do:
   \item \textbf{Trạng thái theo khóa} được quản lý sẵn và khôi phục bằng checkpoint
   nhất quán~\cite{carbone2015snapshots}, đúng nhu cầu lưu lịch sử theo từng thẻ.
   \item \textbf{PyFlink} cho phép viết luật và mô hình bằng Python, ngôn ngữ cả nhóm sử dụng
-  cho phần học máy. Cái giá của lựa chọn này là giới hạn GIL, được phân tích ở
-  Mục~\ref{sec:e1}.
+  cho phần học máy. Trong Flink, các toán tử chạy trên các \textbf{tiến trình thực thi}
+  (TaskManager), mỗi tiến trình có một số \textbf{khe} (slot) để chạy song song. Với PyFlink,
+  mỗi TaskManager có một trình thông dịch Python với \textbf{khóa toàn cục của trình thông dịch}
+  (Global Interpreter Lock, GIL), chỉ cho một luồng chạy mã Python tại một thời điểm. Đây là cái
+  giá của lựa chọn này, được phân tích ở Mục~\ref{sec:e1}.
 \end{itemize}
 
 \section{Các hướng tiếp cận phát hiện gian lận}
@@ -136,7 +139,7 @@ thống phát hiện gian lận thẻ thành ba nhóm chính:
   trong một giờ''. Ưu điểm là dễ giải thích và triển khai nhanh; nhược điểm là khó bao quát các
   kiểu gian lận mới và dễ sinh nhiều báo động nhầm.
   \item \textbf{Mô hình học máy huấn luyện theo lô:} mô hình được huấn luyện định kỳ trên dữ liệu
-  đã gán nhãn rồi triển khai để chấm điểm. Cách này cho độ chính xác cao nhưng chậm thích nghi
+  đã gán nhãn rồi triển khai để chấm điểm. Cách này cho kết quả tốt nhưng chậm thích nghi
   khi hành vi gian lận thay đổi.
   \item \textbf{Mô hình học trực tuyến:} mô hình cập nhật liên tục khi nhãn mới đến. Thách thức
   chính là nhãn trễ và \textbf{trôi khái niệm} (concept drift), hai vấn đề đã được nghiên cứu kỹ trong

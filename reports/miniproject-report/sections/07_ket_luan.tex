@@ -8,7 +8,8 @@ Nhóm đã xây dựng một hệ thống phát hiện gian lận theo kiến tr
 \begin{itemize}
   \item \textbf{Độ trễ --- đạt ở tải vừa phải.} p95 độ trễ quyết định là \num{37} ms ở
   \num{1000} giao dịch mỗi giây khi hệ thống đã ổn định, thấp hơn nhiều so với ngưỡng
-  \num{200} ms; ở lần chạy bắt đầu từ trạng thái nguội, p95 lên tới \num{182} ms và dao động mạnh.
+  \num{200} ms; ở lần chạy bắt đầu từ trạng thái nguội, p95 trung vị là \num{182} ms và có lần lặp lên tới
+  \num{1049} ms.
   Ngưỡng này bị vượt khi tải lên khoảng \num{1500}--\num{2000} giao dịch mỗi giây.
   \item \textbf{Thông lượng --- chưa đạt.} Ba TaskManager đạt ít nhất \num{7200} quyết định mỗi
   giây, thấp hơn mục tiêu \num{10000}, và ở mức này độ trễ đã lên đến vài giây. Một phần nguyên nhân

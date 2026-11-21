@@ -93,6 +93,8 @@
 \usepackage[
     sorting=nyt,
     language=vietnamese,
+    urldate=iso,
+    seconds=true,
     backend=bibtex,
     natbib=true]{biblatex}
 \addbibresource{References/refs.bib}
@@ -186,6 +188,7 @@
 
 \begin{document}
 
+\pagenumbering{gobble}
 \input{Bibliocosas/titlepage}
 
 \pagestyle{fancy}
@@ -198,7 +201,7 @@
 \listoffigures
 
 \glsaddall
-\printnoidxglossary[type=\acronymtype]
+\printnoidxglossary[type=\acronymtype, nonumberlist]
 
 \newpage
 \pagestyle{fancy}

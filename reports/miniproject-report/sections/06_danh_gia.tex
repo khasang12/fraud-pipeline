@@ -41,7 +41,8 @@ có làm thông lượng tăng tương ứng hay không, và một máy đạt �
   máy ảo chỉ cho phép tối đa ba TaskManager.
   \item Với mỗi cấu hình, phát lại dữ liệu ở bốn mức tải \num{2500}, \num{5000}, \num{7500} và
   \num{10000} giao dịch mỗi giây, mỗi mức \num{45} giây.
-  \item \textbf{Thông lượng duy trì} được tính bằng số dòng đã gửi trừ phần tồn đọng còn lại
+  \item \textbf{Thông lượng duy trì} (sustained throughput) được tính bằng số dòng đã gửi trừ
+  \textbf{phần tồn đọng} (backlog) còn lại
   khi dừng, chia cho thời gian phát lại, lấy ở các mức mà job bắt đầu tụt lại phía sau.
   \item Mỗi cấu hình chạy \emph{một lần}.
   \item Ngoài ra, một \textbf{lượt cơ sở} với một TaskManager có cấu hình mặc định (\num{3} CPU,
@@ -58,7 +59,7 @@ mức \num{10000}/s, generator chỉ phát được \num{7772}/s và job xử l�
 lượng đó, tức khoảng \num{7238}/s; đây là nguồn của con số thông lượng duy trì. Generator cũng
 không đạt mức mục tiêu ở các bước trước: nó chỉ phát \num{3705}/s ở mức \num{5000} và
 \num{6409}/s ở mức \num{7500}. Đây cũng là lý do đường ba TaskManager trong Hình~\ref{fig:e1_scaling} nằm dưới
-đường hai TaskManager ở mức \num{5000}: tải thực phát vào thấp hơn. Ở lượt cơ sở, năng lực duy trì của một TaskManager là
+đường hai TaskManager ở mức \num{5000}: tải thực phát vào thấp hơn. Ở lượt cơ sở, thông lượng duy trì của một TaskManager là
 \num{3000}--\num{3300} quyết định mỗi giây, và hệ thống theo kịp mức \num{2500}/s ở hai trong ba
 lần lặp.
 
@@ -127,12 +128,14 @@ Bảng~\ref{tab:e2_latency} và Hình~\ref{fig:e2_latency} trình bày kết qu�
 \textbf{\num{1000} giao dịch mỗi giây}, p95 trung vị chỉ \textbf{\num{37} ms} và p99 là
 \num{137} ms. Ở \num{1500}/s, p95 vẫn là \num{90} ms nhưng p99 tăng lên \num{488} ms. Từ
 \num{2000}/s, p95 vượt \num{500} ms và gateway phải fail open với khoảng một phần tư số giao
-dịch thăm dò. Độ trễ khứ hồi đo tại gateway bám sát p99 độ trễ quyết định ở mọi mức tải. Ở
+dịch thăm dò. Độ trễ khứ hồi đo tại gateway bám sát p99 độ trễ quyết định ở mọi mức tải; ở mức
+tải thấp, nó có lúc nhỏ hơn một chút vì gateway chỉ đo \num{6000} giao dịch thăm dò, còn độ trễ
+quyết định tính trên toàn bộ các giao dịch của mức tải đó, nên phần đuôi phân phối khác nhau. Ở
 \num{3000}/s, chỉ hai trong ba lần chạy theo kịp tải.
 
 \begin{table}[H]
 \centering\small
-\caption{Độ trễ E2 theo tải đầu vào, trung vị của ba lần chạy. Fail open tính trên \num{6000}
+\caption[Độ trễ E2 theo tải đầu vào]{Độ trễ E2 theo tải đầu vào, trung vị của ba lần chạy. Fail open tính trên \num{6000}
 giao dịch thăm dò mỗi mức tải.}
 \label{tab:e2_latency}
 \begin{tabular}{@{}rrrrrrr@{}}
@@ -168,15 +171,14 @@ gateway theo tải đầu vào.}
   thái nguội; còn trong E2, hệ thống đã qua hai bước \num{250} và \num{500}/s, mỗi bước
   \num{120} giây. Vì vậy, mục tiêu \num{200} ms chỉ nên được xem là đạt khi hệ thống đã ấm máy.
   \item \textbf{Điểm gãy nằm giữa \num{1500} và \num{2000} giao dịch mỗi giây}, tức khoảng
-  một nửa đến hai phần ba năng lực duy trì đo ở E1 (\num{3000}--\num{3300} giao dịch mỗi giây với
-  cùng cấu hình). Năng lực này đã được đo khi nhãn chạy song song, nên đã tính cả nhãn. Như vậy ở
+  một nửa đến hai phần ba thông lượng duy trì đo ở E1 (\num{3000}--\num{3300} giao dịch mỗi giây với
+  cùng cấu hình). Thông lượng này đã được đo khi nhãn chạy song song, nên đã tính cả nhãn. Như vậy ở
   \num{2000}/s, mức sử dụng vào khoảng \num{60}--\num{67}\%: hệ thống chưa quá tải, nhưng khi mức
   sử dụng tăng dần về \num{1}, thời gian chờ trong hàng đợi tăng rất nhanh và các đợt chậm làm
   đuôi độ trễ tăng vọt.
-  \item \textbf{Từ \num{2500}/s trở lên, các con số không còn ổn định.} Ở \num{3000}/s, p95 trung vị
-  (\num{780} ms) thấp hơn ở \num{2500}/s chỉ vì chỉ hai trong ba lần chạy theo kịp tải, và p99
-  dao động từ \num{0.8} đến \num{33} giây giữa các lần lặp; vùng này thể hiện quá tải chứ không phải
-  một điểm vận hành.
+  \item \textbf{Từ \num{2500}/s trở lên, các con số không còn ổn định.} Trung vị không còn tăng đơn
+  điệu theo tải, và p99 ở \num{3000}/s dao động từ \num{0.8} đến \num{33} giây giữa các lần lặp;
+  vùng này thể hiện quá tải chứ không phải một điểm vận hành.
   \item \textbf{Đuôi độ trễ xuất hiện thành từng đợt.} Các giây chậm tập trung thành cụm, không
   theo chu kỳ checkpoint, và khác nhau giữa các lần chạy. Đây là lý do nhóm báo cáo trung vị
   thay vì trung bình.
@@ -194,26 +196,15 @@ khi nhãn chỉ đến sau \num{7} ngày, và tách riêng đóng góp của cá
 thành phần nào thực sự có ích.
 
 \subsection{Cách thiết lập}
-\textbf{Luồng ra quyết định.} Để hiểu các cách đánh giá bên dưới, cần nắm cách hệ thống tạo ra
-một quyết định. Trình tự xử lý một giao dịch trong job Flink (Hình~\ref{fig:flink_job}) như sau:
-\begin{enumerate}
-  \item Ba \textbf{luật} xét giao dịch dựa trên lịch sử của thẻ và sinh ra không, một hoặc
-  nhiều \emph{cảnh báo} (định nghĩa chi tiết ở Mục~\ref{sec:detectors}):
-  \begin{itemize}
-    \item \textbf{Velocity} (tần suất giao dịch): cảnh báo khi thẻ có \emph{hơn \num{4} giao
-    dịch trong \num{1} giờ}, dấu hiệu thẻ đang bị dùng dồn dập.
-    \item \textbf{Di chuyển bất khả thi} (impossible travel): cảnh báo khi hai lần quẹt thẻ liên
-    tiếp ở hai nơi cách nhau xa đến mức chủ thẻ phải di chuyển \emph{nhanh hơn \num{900} km/h},
-    dấu hiệu thẻ bị sao chép.
-    \item \textbf{Danh sách đen} (blacklist): cảnh báo khi thẻ \emph{nằm trong danh sách các thẻ
-    đã bị báo cáo}, tra cứu bằng Bloom filter.
-  \end{itemize}
-  \item \textbf{Mô hình} tính \emph{điểm rủi ro} trong khoảng $[0, 1]$ và lưu đặc trưng của
-  giao dịch vào bộ đệm để học khi nhãn đến.
-  \item Hàm \texttt{decide()} kết hợp cảnh báo và điểm thành một quyết định theo cây quyết định ở
-  Hình~\ref{fig:decide}, rồi ghi kèm điểm và danh sách lý do.
-  \item Bảy ngày sau theo event time, nhãn của giao dịch đến và mô hình cập nhật trọng số.
-\end{enumerate}
+\textbf{Luồng ra quyết định.} Với mỗi giao dịch, ba luật phát hiện (Mục~\ref{sec:detectors}) sinh
+ra cảnh báo, mô hình (Mục~\ref{sec:mo_hinh}) tính điểm rủi ro, và \texttt{decide()} kết hợp hai
+kết quả theo cây quyết định ở Hình~\ref{fig:decide}. Nhắc lại ngắn gọn ba luật:
+\begin{itemize}
+  \item \textbf{Velocity}: cảnh báo khi thẻ có \emph{hơn \num{4} giao dịch trong \num{1} giờ}.
+  \item \textbf{Di chuyển bất khả thi}: cảnh báo khi hai lần quẹt thẻ liên tiếp đòi hỏi di chuyển
+  \emph{nhanh hơn \num{900} km/h}.
+  \item \textbf{Danh sách đen}: cảnh báo khi thẻ \emph{nằm trong danh sách các thẻ đã bị báo cáo}.
+\end{itemize}
 
 
 \textbf{Bốn cách đánh giá.} Từ cùng một tập quyết định, E3 tính chỉ số theo bốn cách gắn cờ để
@@ -307,7 +298,7 @@ cách gắn cờ kết hợp.}
 \subsection{Vấn đề}
 Danh sách đen được thiết kế cho khoảng \textbf{một triệu thẻ}, nên cần một cấu trúc tra cứu nhỏ và
 nhanh. E4 kiểm tra hai điều: Bloom filter có đạt tỉ lệ dương tính giả thiết kế \num{1}\% hay
-không, và mỗi luật sinh ra bao nhiêu cảnh báo với độ chính xác ra sao.
+không, và mỗi luật sinh ra bao nhiêu cảnh báo với precision ra sao.
 
 \subsection{Cách thiết lập}
 \begin{itemize}
@@ -344,7 +335,7 @@ Luật & Cảnh báo & Tỉ lệ giao dịch & Precision\\
 \centering
 \includegraphics[width=0.78\textwidth]{fig_e4_rules_bloom.png}
 \caption[E4: cảnh báo theo luật và FPR Bloom filter]{Tỉ lệ giao dịch bị cảnh báo theo từng luật
-(thang log, trái) và FPR của Bloom filter ở hai mức số phần tử (phải).}
+(thang log, trên) và FPR của Bloom filter ở hai mức số phần tử (dưới).}
 \label{fig:e4_rules_bloom}
 \end{figure}
 

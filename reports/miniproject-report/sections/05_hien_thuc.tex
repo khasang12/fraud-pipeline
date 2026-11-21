@@ -149,8 +149,8 @@ tương tự thực tế khi chủ thẻ phát hiện và báo cáo gian lận s
 Generator gửi nhãn cho \emph{mọi} giao dịch chứ không chỉ các giao dịch gian lận, vì mô hình
 cần cả mẫu âm để học. Cái giá của lựa chọn này là \textbf{số thông điệp mà job phải xử
 lý tăng gấp đôi}: ở tải \num{2000} giao dịch mỗi giây, job thực tế xử lý khoảng \num{4000}
-thông điệp mỗi giây, nên năng lực tính theo giao dịch chỉ bằng khoảng một nửa năng lực xử lý
-thông điệp của job (Mục~\ref{sec:e1}--\ref{sec:e2}).
+thông điệp mỗi giây, nên thông lượng tính theo giao dịch chỉ bằng khoảng một nửa số thông điệp
+mà job xử lý (Mục~\ref{sec:e1}--\ref{sec:e2}).
 
 \textbf{Tốc độ phát và độ tin cậy.} Một bộ giới hạn tốc độ dạng token bucket giữ lưu lượng ở
 mức \texttt{REPLAY\_RATE} giao dịch mỗi giây. Producer được cấu hình với \texttt{acks=all},
@@ -200,12 +200,13 @@ Bốn topic còn lại đi theo cùng một mẫu.}
 
 \textbf{Bảng Kafka engine.} Bảng này giữ các trường thời gian và số tiền \emph{dưới dạng
 chuỗi}, đúng như trong JSON nhận được; việc chuyển kiểu được dời sang bước sau. Mỗi bảng tự
-thiết lập \texttt{kafka\_flush\_interval\_ms = 500}, nên chu kỳ ghi chỉ áp dụng cho các bảng
-Kafka. Bên cạnh đó, chế độ
+thiết lập \texttt{kafka\_flush\_interval\_ms = 500}: cứ mỗi \num{500} ms, dữ liệu đọc từ Kafka được
+ghi thành một lô vào bảng đích. Bên cạnh đó, chế độ
 \texttt{kafka\_handle\_error\_mode = 'stream'} ghi các thông điệp JSON không hợp lệ vào cột
 \texttt{\_error} thay vì báo lỗi.
 
-\textbf{MV không làm dừng quá trình nạp khi gặp dòng lỗi.} \acrshort{mv} chuyển đổi kiểu dữ
+\textbf{MV không làm dừng quá trình nạp khi gặp dòng lỗi.} \textbf{Khung nhìn vật chất hóa}
+(materialized view, MV) chuyển đổi kiểu dữ
 liệu bằng các hàm \texttt{*OrNull}, sau đó lọc bỏ dòng không hợp lệ bằng mệnh đề
 \texttt{WHERE}. Lý do là \textbf{khi MV ném lỗi
 trên một dòng, ClickHouse sẽ đọc lại cùng một lô dữ liệu vô thời hạn và topic đó ngừng được
@@ -229,8 +230,7 @@ SELECT * FROM (
 \textbf{Bảng đích.} Bảng giao dịch dùng engine \texttt{MergeTree}, sắp xếp theo
 \texttt{(card\_id, event\_time)}. Các bảng quyết định, cảnh báo và nhãn dùng
 \texttt{ReplacingMergeTree} để loại bản ghi trùng. Bản ghi trùng có thể xuất hiện vì Flink ghi
-ra Kafka theo ngữ nghĩa \emph{ít nhất một lần} (at-least-once): sau khi khôi phục từ
-checkpoint, một số quyết định được ghi lại. Việc loại trùng chỉ diễn ra khi ClickHouse hợp nhất
+ra Kafka theo ngữ nghĩa ít nhất một lần (Mục~\ref{sec:flink_job}). Việc loại trùng chỉ diễn ra khi ClickHouse hợp nhất
 các phần dữ liệu, hoặc khi truy vấn dùng \texttt{FINAL}; vì vậy view độ trễ bên dưới đọc bảng
 quyết định với \texttt{FINAL}. Với bảng quyết định, bản ghi được giữ lại là bản có
 \texttt{decided\_at} lớn nhất. TTL được tính theo \texttt{ingested\_at} với thời hạn \num{30} ngày, vì event time
@@ -282,7 +282,7 @@ Hình~\ref{fig:gateway}.
 \node[lane] (k1) at (4,0) {\texttt{transactions.v1}};
 \node[lane] (f) at (8,0) {Flink job};
 \node[lane] (k2) at (12,0) {\texttt{decisions.v1}};
-\foreach \n in {g,k1,f,k2} \draw[dashed, gray] (\n.south) -- ++(0,-3.6);
+\foreach \n in {g,k1,f,k2} \draw[dashed, gray] (\n.south) -- ++(0,-2.9);
 \draw[msg] (0,-0.9) -- node[lab, above] {giao dịch \texttt{gw-}} (4,-0.9);
 \draw[msg] (4,-1.5) -- (8,-1.5);
 \draw[msg] (8,-2.1) -- node[lab, above] {quyết định} (12,-2.1);
@@ -290,7 +290,7 @@ Hình~\ref{fig:gateway}.
 \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick]
   (-0.3,-0.9) -- node[left=6pt, font=\footnotesize, align=right]
   {khứ hồi\\$\le$ \num{200} ms?} (-0.3,-2.7);
-\node[font=\footnotesize, align=left, anchor=west] at (-1.6,-3.4)
+\node[font=\footnotesize, align=left, anchor=west] at (-1.6,-4.0)
   {Quá \num{200} ms: \emph{fail open} (cho giao dịch đi qua) và tăng bộ đếm.};
 \end{tikzpicture}
 \caption[Đường đi của một yêu cầu qua gateway]{Đường đi của một yêu cầu qua gateway và quy
@@ -323,7 +323,7 @@ Mỗi thực nghiệm tương ứng với một lệnh \texttt{make} và một s
 \texttt{results/}, vốn không được đưa vào Git. Chỉ các tệp tóm tắt JSON và hình vẽ trong
 \texttt{docs/figures/} được commit, kèm theo thông tin về lần chạy đã sinh ra chúng.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering\small
 \caption{Các script trong bộ công cụ thực nghiệm}
 \label{tab:harness}
@@ -332,7 +332,7 @@ Mỗi thực nghiệm tương ứng với một lệnh \texttt{make} và một s
 Script & Dùng cho & Chức năng\\
 \midrule
 \texttt{sweep.py} & E1, E2 & Phát lại dữ liệu theo từng mức tải trong khi gateway đo song
-song; ghi \texttt{steps.csv}, backlog và \texttt{docker stats} sau mỗi \num{5} giây.\\
+song; ghi \texttt{steps.csv}, phần tồn đọng và \texttt{docker stats} sau mỗi \num{5} giây.\\
 \texttt{e2\_repeats.sh} & E2 & Thực hiện ba lần quét tải, mỗi lần trên một bộ dịch vụ mới; xuất
 độ trễ theo từng giây trước khi lệnh reset xóa dữ liệu ClickHouse.\\
 \texttt{e2\_summary.py} & E2 & Gộp kết quả ba lần chạy bằng trung vị, vì đuôi độ trễ xuất
@@ -363,9 +363,7 @@ Chiến lược kiểm thử được chia thành ba tầng:
   generator, gateway và công cụ thực nghiệm. Do các luật phát hiện được viết dưới dạng hàm
   thuần, không phụ thuộc vào Flink, các kiểm thử này chạy được mà không cần cụm.
   \item \textbf{Contract test} (\texttt{tests/contract/}) bảo đảm các JSON Schema trong
-  \texttt{contracts/schemas/} khớp với các dataclass trong gói \texttt{contracts}. Schema được
-  xem là đóng băng; mọi thay đổi phá vỡ tương thích phải được thực hiện qua một topic mới
-  \texttt{*.v2}.
+  \texttt{contracts/schemas/} khớp với các dataclass trong gói \texttt{contracts} (Mục~\ref{sec:contracts}).
   \item \textbf{Kiểm thử end-to-end} (\texttt{make smoke}) dựng toàn bộ bộ dịch vụ, phát lại
   \num{100} dòng dữ liệu và kiểm tra rằng có đúng \num{100} quyết định xuất hiện trên
   \texttt{decisions.v1}.

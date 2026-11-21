@@ -171,10 +171,11 @@ Findings:
 - **The 200 ms target holds up to 1,000 events/s.** Median p95 stays under 40 ms and
   median p99 at 98–137 ms. At 1,500/s p95 is still 90 ms but p99 (488 ms) misses the
   target.
-- **The knee is between 1,500 and 2,000 events/s.** With delayed labels the `fraud`
-  operator handles about twice the input rate, so 2,000/s is about 4,000 messages/s, above
-  the roughly 3,500/s capacity measured in #13. From 2,000/s p95 exceeds 500 ms and the
-  gateway fails open on 24% or more of probes.
+- **The knee is between 1,500 and 2,000 events/s.** That is about 45-67% of the sustained
+  3,000-3,300 transactions/s from the E1 baseline, which was measured with labels flowing
+  alongside, so the job is not yet saturated: queueing delay and slow bursts grow fast as
+  utilisation rises. From 2,000/s p95 exceeds 500 ms and the gateway fails open on 24% or
+  more of probes.
 - **Tails come in bursts, not steadily.** Slow seconds cluster in runs of several seconds,
   with no 10 s rhythm, so checkpoints are not the main cause. Repeat 1 had bursts from its
   first step on and higher CPU in every container (TaskManager 113% against 87–90%, Kafka
