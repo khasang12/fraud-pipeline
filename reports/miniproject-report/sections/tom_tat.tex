@@ -2,22 +2,28 @@
 \thispagestyle{empty}
 \addcontentsline{toc}{chapter}{Tóm tắt}
 
-Phát hiện gian lận thẻ phải quyết định cho từng giao dịch trước khi giao dịch được chấp
-nhận, tức trong khoảng \num{200} ms. Xử lý theo lô phát hiện gian lận quá muộn. Báo cáo này
-trình bày một nguyên mẫu xử lý luồng chạy trên một máy laptop.
+Phát hiện gian lận thẻ thanh toán đòi hỏi hệ thống đưa ra quyết định cho từng giao dịch
+trước khi giao dịch được chấp nhận, tức là trong khoảng \num{200} ms. Trong bối cảnh đó, các
+phương pháp xử lý theo lô thường phát hiện gian lận quá muộn để có thể ngăn chặn. Báo cáo
+này trình bày một nguyên mẫu xử lý luồng cho bài toán trên, được thiết kế để vận hành hoàn
+toàn trên một máy laptop.
 
-Hệ thống theo kiến trúc Kappa. Kafka là log chung cho giao dịch, nhãn, quyết định và cảnh
-báo. Một job PyFlink, khóa theo thẻ, kết hợp ba luật (velocity, impossible travel,
-blacklist bằng Bloom filter) với một mô hình hồi quy logistic học trực tuyến từ nhãn đến
-trễ \num{7} ngày. ClickHouse nạp mọi topic trực tiếp từ Kafka; Grafana hiển thị dashboard
-sinh từ mã. Toàn bộ chạy bằng Docker Compose trong \num{8} GB bộ nhớ.
+Hệ thống được xây dựng theo kiến trúc Kappa, trong đó Kafka đóng vai trò log chung cho giao
+dịch, nhãn, quyết định và cảnh báo. Một job PyFlink phân khóa theo thẻ kết hợp ba luật
+(velocity, impossible travel và blacklist dựa trên Bloom filter) với một mô hình hồi quy
+logistic học trực tuyến từ các nhãn đến trễ \num{7} ngày. ClickHouse nạp dữ liệu của mọi
+topic trực tiếp từ Kafka, và Grafana hiển thị một dashboard được sinh từ mã nguồn. Toàn bộ
+hệ thống được triển khai bằng Docker Compose trong giới hạn \num{8} GB bộ nhớ.
 
-Thực nghiệm dùng toàn bộ tập Sparkov \texttt{fraudTrain.csv} (\num{1296675} giao dịch).
-E1: mỗi TaskManager xử lý khoảng \num{3200} quyết định/s; ba TaskManager đạt ít nhất
-\num{7200}/s, chưa đạt mục tiêu \num{10000}/s trên một máy. E2: mục tiêu \num{200} ms giữ
-được đến \num{1000} sự kiện/s, với p95 \num{37} ms. E3: mô hình đạt PR-AUC \num{0.216} và
-ROC-AUC \num{0.825}. E4: Bloom filter gần \num{1} triệu mục có tỉ lệ dương tính giả
-\num{0.994}\%, đúng thiết kế \num{1}\%. Mọi kết quả tái lập được bằng lệnh \texttt{make}.
+Các thực nghiệm được tiến hành trên toàn bộ tập dữ liệu Sparkov \texttt{fraudTrain.csv}, gồm
+\num{1296675} giao dịch. Thực nghiệm E1 cho thấy mỗi TaskManager xử lý khoảng \num{3200}
+quyết định mỗi giây, và ba TaskManager đạt ít nhất \num{7200} quyết định mỗi giây, chưa đạt
+mục tiêu \num{10000} sự kiện mỗi giây trên một máy. Thực nghiệm E2 cho thấy mục tiêu độ trễ
+\num{200} ms được duy trì đến mức tải \num{1000} sự kiện mỗi giây, với p95 bằng \num{37} ms.
+Ở thực nghiệm E3, mô hình đạt PR-AUC \num{0.216} và ROC-AUC \num{0.825}. Thực nghiệm E4 xác
+nhận Bloom filter chứa gần \num{1} triệu phần tử có tỉ lệ dương tính giả \num{0.994}\%, phù
+hợp với mức thiết kế \num{1}\%. Mọi kết quả đều có thể tái lập bằng các lệnh \texttt{make}
+đi kèm.
 
 \vspace{0.5em}
 \noindent\textbf{Từ khóa:} phát hiện gian lận, xử lý luồng, kiến trúc Kappa, Apache Flink,

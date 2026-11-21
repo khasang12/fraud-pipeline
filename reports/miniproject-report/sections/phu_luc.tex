@@ -6,9 +6,10 @@
 \chapter{Các sai lệch so với tài liệu nhóm}
 \label{app:sai_lech}
 \thispagestyle{fancy}
-Bảng~\ref{tab:sai_lech} liệt kê các điểm hệ thống khác tài liệu thiết kế của nhóm. D1--D7 được
-nhóm duyệt ngày 2/11/2026; D8--D20 phát sinh khi hiện thực. Bảng đầy đủ, kèm số đo, nằm ở
-\texttt{docs/spec.md} mục 9.
+Bảng~\ref{tab:sai_lech} tóm tắt những điểm mà hệ thống được hiện thực khác với tài liệu thiết kế
+ban đầu của nhóm. Các sai lệch D1--D7 đã được nhóm thống nhất vào ngày 2/11/2026, trong khi
+D8--D20 phát sinh trong quá trình hiện thực và thực nghiệm. Phiên bản đầy đủ của bảng, kèm
+theo các số liệu đo đạc chi tiết, được lưu tại \texttt{docs/spec.md}, mục 9.
 
 \begin{longtable}{@{}p{0.07\textwidth}>{\raggedright\arraybackslash}p{0.4\textwidth}>{\raggedright\arraybackslash}p{0.45\textwidth}@{}}
 \caption{Tóm tắt các sai lệch D1--D20}\label{tab:sai_lech}\\
@@ -47,14 +48,14 @@ D20 & \texttt{BLACKLIST} gửi review thay vì từ chối; E1--E3 chạy với 
 \chapter{Tái lập thực nghiệm}
 \label{app:tai_lap}
 \thispagestyle{fancy}
-Mọi kết quả ở Chương~\ref{chap:danh_gia} chạy trên các commit nằm trong tag \texttt{v1.0}. Từ
-các commit đó đến \texttt{v1.0}, mã của job, generator và ClickHouse không đổi; tệp Compose
-chỉ thêm biến \texttt{TM\_REPLICAS}.
+Tất cả kết quả trình bày ở Chương~\ref{chap:danh_gia} đều được đo trên các commit thuộc lịch sử
+của tag \texttt{v1.0}. Giữa các commit này và \texttt{v1.0}, mã nguồn của job, generator và
+ClickHouse không thay đổi; tệp Compose chỉ được bổ sung biến \texttt{TM\_REPLICAS}.
 
-\textbf{Chuẩn bị.} Cần Docker Desktop có ít nhất \num{8} GB bộ nhớ, \texttt{make}, Python
-\num{3.11} và Poetry. Tải \texttt{fraudTrain.csv} từ Kaggle
-(\texttt{kartik2112/fraud-detection}) vào \texttt{data/raw/}. Thiếu tệp này, harness dùng mẫu
-\num{1000} dòng và các bước kết thúc sớm.
+\textbf{Chuẩn bị môi trường.} Việc tái lập cần Docker Desktop với ít nhất \num{8} GB bộ nhớ,
+cùng \texttt{make}, Python \num{3.11} và Poetry. Tệp \texttt{fraudTrain.csv} cần được tải từ
+Kaggle (\texttt{kartik2112/fraud-detection}) và đặt vào thư mục \texttt{data/raw/}. Nếu thiếu
+tệp này, công cụ thực nghiệm sẽ dùng tập mẫu \num{1000} dòng và các bước đo sẽ kết thúc sớm.
 
 \begin{lstlisting}[language=bash, caption={Chuẩn bị môi trường}, label={lst:chuan_bi}]
 git checkout v1.0
@@ -62,9 +63,10 @@ make venv env          # Python deps, .env with random secrets
 make up                # start the stack, submit the Flink job
 \end{lstlisting}
 
-\textbf{Các lệnh.} Bảng~\ref{tab:tai_lap} cho lệnh của từng thực nghiệm. Thời gian là thời
-gian phát lại, chưa tính thời gian dựng stack. Mọi lượt chạy cần stack mới
-(\texttt{make reset up}): phát lại dữ liệu cũ sẽ ghi đè quyết định trước đó.
+\textbf{Lệnh cho từng thực nghiệm.} Bảng~\ref{tab:tai_lap} liệt kê lệnh tương ứng với mỗi
+thực nghiệm. Thời gian ghi trong bảng là thời gian phát lại dữ liệu, chưa bao gồm thời gian
+khởi động stack. Mỗi lượt chạy cần bắt đầu từ một stack mới (\texttt{make reset up}), vì việc
+phát lại dữ liệu đã xử lý sẽ ghi đè các quyết định trước đó.
 
 \begin{table}[H]
 \centering\small
@@ -74,7 +76,7 @@ gian phát lại, chưa tính thời gian dựng stack. Mọi lượt chạy c�
 \toprule
  & Lệnh & Thời gian, ghi chú\\
 \midrule
-E1 & \texttt{make sweep RATES=1000,2500,5000,10000 STEP=60} & \num{4} phút mỗi lần; chạy
+E1 & \texttt{make sweep RATES=1000,2500,5000,10000 STEP=60} & \num{4} phút mỗi lần; lặp lại
 \num{3} lần\\
 E1, scaling & \texttt{TM\_REPLICAS=N FLINK\_PARALLELISM=N TASK\_SLOTS=1 TM\_MEM=1400m
 TM\_CPUS=2 make reset up}, rồi \texttt{make sweep LABEL=e1-scale-tmN
@@ -83,11 +85,12 @@ E2 & \texttt{make e2} & \num{3} lần $\times$ \num{14} phút; tự reset stack\
 E3 & \texttt{DATA\_FILE=/data/raw/fraudTrain.csv make replay RATE=2500}, rồi
 \texttt{make eval-e3} & Khoảng \num{10} phút phát lại; không để TaskManager khởi động lại
 (D14)\\
-E4 & \texttt{make e4 DATA=data/raw/fraudTrain.csv} & Offline, không cần stack\\
+E4 & \texttt{make e4 DATA=data/raw/fraudTrain.csv} & Chạy offline, không cần stack\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Hình trong \texttt{docs/figures/} sinh lại bằng
-\texttt{poetry run python scripts/plot\_figures.py --out-dir docs/figures}. Hình E1 đọc dữ liệu
-thô trong \texttt{results/}; hình E2--E4 đọc các tệp \texttt{*\_summary.json} đã commit.
+Các hình trong \texttt{docs/figures/} có thể được sinh lại bằng lệnh
+\texttt{poetry run python scripts/plot\_figures.py --out-dir docs/figures}. Trong đó, hình của
+E1 được vẽ từ dữ liệu thô trong \texttt{results/}, còn hình của E2--E4 được vẽ từ các tệp
+\texttt{*\_summary.json} đã được commit.
