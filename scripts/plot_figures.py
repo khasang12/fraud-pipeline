@@ -19,6 +19,7 @@ import json
 import logging
 import re
 from pathlib import Path
+from typing import Any
 
 import matplotlib.pyplot as plt
 from matplotlib.text import Text
@@ -101,7 +102,20 @@ def save(out_path: Path) -> None:
         for artist in fig.findobj(Text):
             if isinstance(artist, Text):
                 artist.set_text(translate(artist.get_text()))
+                # Bar and cell annotations use small fixed sizes; keep them readable in print.
+                if float(artist.get_fontsize()) < 11:
+                    artist.set_fontsize(11)
     fig.savefig(out_path, dpi=300)
+
+
+def two_panels(**kwargs: Any) -> tuple[Any, tuple[Any, Any]]:
+    """Side by side for the README; stacked for the report, which prints figures ~14 cm wide."""
+    if LANG == "vi":
+        kwargs.pop("gridspec_kw", None)
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(7, 7.5))
+    else:
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5), **kwargs)
+    return fig, (ax1, ax2)
 
 
 def processed_rate(step: dict[str, str]) -> float:
@@ -126,7 +140,7 @@ def plot_e1_scaling(run_dirs: list[Path], out_path: Path) -> None:
         log.warning("No E1 scaling runs given. Skipping E1 plot.")
         return
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5))
+    fig, (ax1, ax2) = two_panels()
     top = 0
     for tms, steps in sorted(runs):
         rates = [int(s["target_rate"]) for s in steps]
@@ -162,7 +176,7 @@ def plot_e2_latency(summary_json: Path, out_path: Path) -> None:
     sla = data.get("sla_ms", 200)
     rates = [s["target_rate"] for s in steps]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5), gridspec_kw={"width_ratios": [3, 2]})
+    fig, (ax1, ax2) = two_panels(gridspec_kw={"width_ratios": [3, 2]})
     for key, name in (("decision_p50_ms", "p50"), ("decision_p95_ms", "p95"), ("decision_p99_ms", "p99")):
         ax1.plot(rates, [s[key]["median"] for s in steps], marker="o", linewidth=2, label=name)
     p99 = [s["decision_p99_ms"] for s in steps]
@@ -269,10 +283,10 @@ def plot_e4_rules_bloom(summary_json: Path, out_path: Path) -> None:
     alerts = runs[0]["alerts"]
     rules = sorted(alerts)
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5))
+    fig, (ax1, ax2) = two_panels()
     bars = ax1.bar(rules, [alerts[r]["rate"] * 100 for r in rules], color="tab:blue")
     ax1.bar_label(
-        bars, labels=[f"precision {alerts[r]['precision']:.1%}" for r in rules], fontsize=12, padding=3
+        bars, labels=[f"precision {alerts[r]['precision']:.2%}" for r in rules], fontsize=12, padding=3
     )
     rates_pct = [alerts[r]["rate"] * 100 for r in rules]
     ax1.set_ylim(min(rates_pct) / 2, max(rates_pct) * 4)  # room for the labels on a log axis
@@ -314,13 +328,13 @@ def main() -> None:
     if LANG == "vi":
         plt.rcParams.update(
             {
-                "font.size": 14,
-                "axes.labelsize": 15,
-                "axes.titlesize": 16,
-                "xtick.labelsize": 13,
-                "ytick.labelsize": 13,
-                "legend.fontsize": 13,
-                "figure.titlesize": 17,
+                "font.size": 11,
+                "axes.labelsize": 12,
+                "axes.titlesize": 12,
+                "xtick.labelsize": 11,
+                "ytick.labelsize": 11,
+                "legend.fontsize": 10,
+                "figure.titlesize": 13,
             }
         )
 
