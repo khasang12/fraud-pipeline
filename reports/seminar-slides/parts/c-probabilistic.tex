@@ -1,63 +1,167 @@
-% Part C (Lê Đức Phương): probabilistic data structures. Budget 8 min: 6 + 2 for Q&A.
+% Part C (Lê Đức Phương): probabilistic data structures. Budget 6 min: 5:45 + Q&A.
 
 \partslide{Part C: Probabilistic data structures}{Lê Đức Phương}{6 min + Q\&A}
 
 \begin{frame}{Exact answers do not fit in memory}
+  \begin{columns}[T]
+    \column{0.32\textwidth}
+    \begin{block}{Membership}
+      Is this item in a set?
+    \end{block}
+    \column{0.32\textwidth}
+    \begin{block}{Frequency}
+      How many times did it appear?
+    \end{block}
+    \column{0.32\textwidth}
+    \begin{block}{Cardinality}
+      How many distinct items appeared?
+    \end{block}
+  \end{columns}
+  \vspace{1em}
   \begin{itemize}
-    \item Unbounded streams, bounded memory: exact sets and counts grow without limit.
-    \item Trade a small, known error for fixed memory and constant-time updates.
-    \item \todo{the three questions: is it in the set? how many times? how many distinct?}
+    \item An unbounded stream makes exact sets and per-item counters grow without limit.
+    \item Probabilistic summaries keep fixed memory by accepting a small, measurable error.
+    \item Choose the structure for the question; their error guarantees are different.
   \end{itemize}
+  \note{0:45. Three common questions: membership, frequency and distinct count. An exact set
+    or counter per item grows with the stream. A probabilistic summary accepts a known error
+    to keep memory bounded. We will match one structure to each question.}
 \end{frame}
 
 \begin{frame}{Bloom filter: is it in the set?}
-  \begin{itemize}
-    \item $m$ bits, $k$ hash functions; add sets $k$ bits, query checks $k$ bits.
-    \item No false negatives; false positive rate
-      $p \approx \left(1 - e^{-kn/m}\right)^k$.
-    \item \todo{figure: bit array with two items and one false positive}
-  \end{itemize}
-  \runningexample{Is this card on the blacklist? 1M cards at 1\% FPR fit in about 1.2\,MB.}
+  \begin{columns}[c]
+    \column{0.52\textwidth}
+    \centering
+    \begin{tikzpicture}[x=0.72cm,y=0.72cm]
+      \foreach \i in {0,1,4,6,7} {
+        \node[draw,minimum size=7mm,fill=blue!18] at (\i,0) {1};
+      }
+      \foreach \i in {2,3,5} {
+        \node[draw,minimum size=7mm,fill=white] at (\i,0) {0};
+      }
+      \foreach \i in {0,...,7} {
+        \node[font=\scriptsize] at (\i,-0.7) {\i};
+      }
+      \node[anchor=west,font=\small] at (0,-1.35) {Bit index};
+    \end{tikzpicture}
+    \par\smallskip
+    \footnotesize
+    Inserted A sets bits $\{1,4,6\}$; inserted B sets $\{0,4,7\}$.\\
+    Query C checks $\{1,4,7\}$: all are set, so this is a false positive.
+    \column{0.46\textwidth}
+    \begin{itemize}\small
+      \item $m$ bits and $k$ hashes: insertion sets $k$ bits; lookup checks those bits.
+      \item Any zero means definitely absent; all ones means probably present.
+      \item No false negatives (assuming the filter has not been deleted or corrupted).
+      \item $p \approx (1-e^{-kn/m})^k$; optimal $k \approx (m/n)\ln 2$.
+    \end{itemize}
+  \end{columns}
+  \vspace{0.4em}
+  \runningexample{A blacklist lookup for 1M card IDs at 1\% false-positive rate uses about 1.2 MB.}
+  \note{1:30. Insert A and B by setting their hashed positions. For query C, each of its
+    three positions happens to be set, even though C was never inserted: a false positive.
+    A zero bit would prove absence, so this structure has no false negatives. For one million
+    entries and one-percent false positives, the standard formulas give 9.59 million bits and
+    about seven hash functions, roughly 1.2 megabytes. This is a useful memory trade for a
+    large blacklist when a false alarm can be checked against a source of truth.}
 \end{frame}
 
 \begin{frame}{Count-Min Sketch: how many times?}
-  \begin{itemize}
-    \item $d$ rows of $w$ counters, one hash per row; estimate is the row minimum.
-    \item Never underestimates; error at most $\varepsilon N$ with probability $1-\delta$.
-    \item \todo{figure: one update and one query}
-  \end{itemize}
-  \runningexample{Transactions per merchant in the last hour, without one counter per merchant.}
+  \begin{columns}[c]
+    \column{0.50\textwidth}
+    \centering
+    \begin{tikzpicture}
+      \node[box,minimum width=15mm] (item) at (-1.7,0) {$M,+1$};
+      \node[box,minimum width=37mm] (r1) at (1,1) {$h_1(M)$ bucket: 4};
+      \node[box,minimum width=37mm] (r2) at (1,0) {$h_2(M)$ bucket: 3};
+      \node[box,minimum width=37mm] (r3) at (1,-1) {$h_3(M)$ bucket: 5};
+      \node[box,minimum width=37mm,fill=blue!12] (min) at (0,-2) {estimate: 3};
+      \draw[flow] (item.east) -- (r1.west);
+      \draw[flow] (item.east) -- (r2.west);
+      \draw[flow] (item.east) -- (r3.west);
+    \end{tikzpicture}
+    \column{0.48\textwidth}
+    \begin{itemize}\small
+      \item $d$ rows, each with $w$ counters and its own hash function.
+      \item Update increments one counter in every row; query returns the row minimum.
+      \item Collisions only add counts: the estimate never falls below the true frequency.
+      \item With $w=\lceil e/\varepsilon\rceil$ and $d=\lceil\ln(1/\delta)\rceil$,
+        error is at most $\varepsilon N$ with probability at least $1-\delta$.
+    \end{itemize}
+  \end{columns}
+  \vspace{0.4em}
+  \runningexample{Estimate a merchant's transaction count without storing one exact counter per merchant.}
+  \note{1:30. Each update increments one bucket in every row. A query reads those same
+    buckets and takes the minimum. Other items can collide with a bucket and raise its count,
+    but cannot lower it, so the estimate is one-sided. The width controls additive error and
+    the depth controls failure probability. With one-percent error and one-percent failure
+    probability, a sketch with 32-bit counters is about 5.3 kibibytes.}
 \end{frame}
 
 \begin{frame}{HyperLogLog: how many distinct?}
-  \begin{itemize}
-    \item Hash each item; keep the longest run of leading zeros per register.
-    \item Standard error about $1.04/\sqrt{m}$ for $m$ registers.
-    \item \todo{figure: registers and the harmonic mean}
-  \end{itemize}
-  \runningexample{Distinct cards seen at one merchant today.}
+  \begin{columns}[c]
+    \column{0.52\textwidth}
+    \centering
+    \begin{tikzpicture}[x=0.85cm,y=0.65cm]
+      \foreach \i/\v in {0/1,1/3,2/2,3/4,4/1,5/2} {
+        \node[draw,minimum width=9mm,minimum height=8mm,fill=blue!12] at (\i,0) {$M_{\i}=\v$};
+      }
+      \draw[flow] (2.5,-0.8) -- (2.5,-1.5);
+      \node[draw,rounded corners,align=center,minimum width=38mm] at (2.5,-2)
+        {combine register values\\estimate distinct count};
+      \node[align=center,font=\small,text width=5cm] at (2.5,1.8)
+        {Hash $x$: select a register and measure leading-zero rank};
+    \end{tikzpicture}
+    \column{0.44\textwidth}
+    \begin{itemize}\small
+      \item Hash each item; the hash selects a register and supplies a leading-zero rank.
+      \item Keep the maximum rank per register; estimate with the harmonic sum
+        $\hat n\approx\alpha_m m^2/\sum_{j=1}^{m}2^{-M_j}$.
+      \item Relative standard error is about $1.04/\sqrt{m}$ for $m$ registers.
+      \item Repeated items usually do not change a register after its maximum is reached.
+    \end{itemize}
+  \end{columns}
+  \vspace{0.4em}
+  \runningexample{Estimate distinct cards seen by each merchant today, using a few registers per merchant.}
+  \note{1:15. The hash is divided into an index and a bit pattern. The index chooses a
+    register; the number of leading zeroes gives a rank. Each register keeps only its
+    largest rank. The harmonic estimator combines the register ranks, so memory depends on the chosen
+    precision rather than on the number of cards. With 16,384 six-bit registers the state is
+    about 12 kibibytes and the standard error is about 0.81 percent.}
 \end{frame}
 
-\begin{frame}{Summary}
+\begin{frame}{Which summary fits?}
   \centering\small
-  \begin{tabular}{@{}llll@{}}
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabular}{@{}>{\bfseries}p{2.5cm}p{2.4cm}p{3.1cm}p{3.4cm}@{}}
     \toprule
-    & Question & Error & Memory \\
+    Structure & Question & Error guarantee & Example memory\\
     \midrule
-    Bloom filter & membership & false positives only & \todo{} \\
-    Count-Min Sketch & frequency & overestimates & \todo{} \\
-    HyperLogLog & cardinality & about $1.04/\sqrt{m}$ & \todo{} \\
+    Bloom filter & Membership & False positives; no false negatives & 1.2 MB for 1M items, 1\% FPR\\
+    Count-Min Sketch & Frequency & Overestimates by at most $\varepsilon N$ with probability $1-\delta$ & 5.3 KiB for $\varepsilon=\delta=1\%$, 32-bit counters\\
+    HyperLogLog & Distinct count & Relative standard error $1.04/\sqrt{m}$ & 12 KiB for 16,384 six-bit registers\\
     \bottomrule
   \end{tabular}
+  \par\bigskip
+  \begin{block}{Takeaway}
+    Pick the structure by the question and by which kind of error the application can tolerate.
+  \end{block}
+  \note{0:45. Bloom answers membership, Count-Min estimates frequencies, and HyperLogLog
+    estimates distinct counts. These memory figures are examples at explicit error settings,
+    not universal constants. The right choice depends on what mistakes the application can
+    tolerate. Questions.}
 \end{frame}
 
 \begin{frame}{References (Part C)}
   \footnotesize
   \begin{itemize}
-    \item \todo{Bloom, ``Space/time trade-offs in hash coding with allowable errors'', CACM, 1970.}
-    \item \todo{Cormode \& Muthukrishnan, ``An improved data stream summary: the count-min
-      sketch and its applications'', J. Algorithms, 2005.}
-    \item \todo{Flajolet et al., ``HyperLogLog: the analysis of a near-optimal cardinality
-      estimation algorithm'', AofA, 2007.}
+    \item B. H. Bloom, ``Space/time trade-offs in hash coding with allowable errors,''
+      \emph{Communications of the ACM}, 13(7), 422--426, 1970.
+    \item G. Cormode and S. Muthukrishnan, ``An improved data stream summary: the
+      Count-Min Sketch and its applications,'' \emph{Journal of Algorithms}, 55(1),
+      58--75, 2005.
+    \item P. Flajolet et al., ``HyperLogLog: the analysis of a near-optimal cardinality
+      estimation algorithm,'' in \emph{AofA 2007}, Discrete Mathematics and Theoretical
+      Computer Science Proceedings, 137--156, 2007.
   \end{itemize}
 \end{frame}

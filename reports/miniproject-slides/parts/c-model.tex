@@ -4,41 +4,92 @@
 
 \begin{frame}{Online model}
   \begin{itemize}
-    \item \todo{Logistic regression with SGD, standard library only: running scaling,
-      one-hot strings, L2 (D16, flink-job/job/model.py).}
-    \item \todo{Learns from labels that arrive 7 days late in event time (D2).}
-    \item \todo{Why River was dropped: pybind11 import deadlocks thread mode (D16,
-      CLAUDE.md gotchas).}
+    \item The model estimates $P(\text{fraud}\mid x)=\sigma(w^Tx+b)$ for each transaction.
+    \item Features: log amount, hour, weekday, category, channel and merchant coordinates.
+    \item Online logistic regression uses running standardization, one-hot categories,
+      stochastic gradient descent and $L_2$ regularization.
+    \item Features wait in a bounded 50,000-entry FIFO buffer until the transaction's
+      label arrives seven days later in event time.
   \end{itemize}
-  \note{1:30. Score is computed before the label exists; learning happens later.}
+  \begin{block}{Why implement the model in the standard library?}
+    River's SciPy/pybind11 import deadlocked PyFlink's thread mode, so the team used a small
+    standard-library implementation.
+  \end{block}
+  \note{1:30. The model scores before it knows the label. It uses only transaction-level
+    features: amount, time, category, channel and merchant location. When the label arrives
+    seven days later, the buffered features train the model with one SGD step. The FIFO is
+    bounded to 50,000 transactions. River was dropped because its SciPy pybind11 import
+    deadlocked the PyFlink thread-mode worker. The current worker model is a module global,
+    not Flink-managed state, which matters during recovery.}
 \end{frame}
 
-\begin{frame}{E3: Accuracy}
-  \centering
-  \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{fig_e3_confusion_matrix.png}
-  \par\smallskip
-  \todo{Model PR-AUC and ROC-AUC (docs/experiments.md E3, docs/figures/e3\_summary.json).}
-  \note{1:30. Base rate is 0.58\% fraud; explain why PR-AUC, not accuracy.
-    \todo{Precision and recall of the combined policy, review or decline, and decline
-    only (docs/experiments.md E3 table).}}
+\begin{frame}{E3: Accuracy on the full replay}
+  \begin{columns}[c]
+    \column{0.56\textwidth}
+    \centering
+    \includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{fig_e3_confusion_matrix.png}
+    \column{0.42\textwidth}
+    \small
+    \begin{itemize}
+      \item 1,296,675 transactions; fraud prevalence 0.58\%.
+      \item Model ranking: PR-AUC 0.216; ROC-AUC 0.825.
+      \item Model only at score $\geq 0.10$: precision 29.84\%, recall 35.62\%.
+      \item Combined review/decline policy: precision 9.90\%, recall 38.76\%.
+    \end{itemize}
+    \vspace{0.3em}
+    \begin{alertblock}{Why show PR-AUC?}
+      Accuracy can look high when 99.42\% of transactions are legitimate.
+    \end{alertblock}
+  \end{columns}
+  \note{1:30. This is the full 1.3-million-row Sparkov replay with labels delayed seven
+    days. The fraud base rate is only 0.58 percent, so accuracy alone hides missed fraud.
+    PR-AUC focuses on the positive class; the model has 0.216 PR-AUC and 0.825 ROC-AUC.
+    At the 0.10 threshold, model-only precision and recall are about 30 and 36 percent.
+    Adding the rules raises recall to 38.76 percent but lowers precision to 9.90 percent.}
 \end{frame}
 
-\begin{frame}{Ablation: rules vs.\ model}
-  \centering
-  \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{fig_e3_ablation.png}
-  \par\smallskip
-  \todo{Rules only vs.\ model only vs.\ combined (docs/experiments.md E3 table).}
-  \note{1:30. The model does most of the work.
-    \todo{Rules add a little recall but many false positives, nearly all from impossible
-    travel (docs/experiments.md E3, rule policy table).}}
+\begin{frame}{Ablation: rules add recall and false positives}
+  \begin{columns}[c]
+    \column{0.55\textwidth}
+    \centering
+    \includegraphics[width=\textwidth,height=0.66\textheight,keepaspectratio]{fig_e3_ablation.png}
+    \column{0.43\textwidth}
+    \centering\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}lrrr@{}}
+      \toprule
+      Policy & Prec. & Recall & F1\\
+      \midrule
+      Rules only & 1.66\% & 4.54\% & 0.024\\
+      Model only & 29.84\% & 35.62\% & 0.325\\
+      Combined & 9.90\% & 38.76\% & 0.158\\
+      \bottomrule
+    \end{tabular}
+    \par\medskip
+    \begin{block}{What changed?}
+      Rules add 3.1 percentage points of recall, with about 20,200 additional false positives.
+    \end{block}
+  \end{columns}
+  \note{1:30. Compare the three policies. Rules alone have little recall and low precision.
+    The model does most of the work. Rules find 235 additional frauds below the model's
+    threshold, adding about 3.1 percentage points of recall, but also about 20,200 false
+    positives. Nearly all come from impossible travel: Sparkov's generated merchant
+    coordinates do not represent real travel. Velocity is more selective in this dataset.}
 \end{frame}
 
 \begin{frame}{Limits and threats to validity}
   \begin{itemize}
-    \item \todo{Sparkov is synthetic: merchant coordinates are not real travel (D17).}
-    \item \todo{Model lives in a module global; it resets on TaskManager restart (D14).}
-    \item \todo{Single laptop, single runs for scaling; numbers are lower bounds (E1).}
-    \item \todo{Per-transaction features only, no per-card history (E3).}
+    \item \textbf{Synthetic locations:} impossible-travel alerts are not evidence of real fraud.
+    \item \textbf{Model recovery:} the model is outside Flink state and resets if its
+      TaskManager restarts; the E3 run had no restart.
+    \item \textbf{Narrow features:} features describe one transaction; there is no per-card
+      amount history or learned card profile.
+    \item \textbf{Single-machine runs:} E1 scaling used one run per TaskManager count and
+      shared laptop CPU; the 7,200 decisions/s result is a lower bound.
   \end{itemize}
-  \note{1:30. Be honest about what the numbers do and do not show.}
+  \note{1:30. These results do not establish performance on real card data. Merchant
+    coordinates are synthetic, the model has only per-transaction features, and its state
+    would be lost on a TaskManager restart. E3 did not restart. E1 scaling used a single
+    laptop and one run per configuration, so report the measured 7,200 decisions per second
+    as a lower bound.}
 \end{frame}
