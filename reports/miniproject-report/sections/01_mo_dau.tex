@@ -3,20 +3,69 @@
 
 \section{Lý do chọn đề tài}
 \label{sec:ly_do}
-\dy{Vì sao gian lận thẻ cần quyết định trước khi giao dịch được chấp nhận, tức dưới 200 ms; xử lý theo lô phát hiện quá muộn. Nguồn: README.md, docs/spec.md mục 1.}
+Mỗi lần quẹt thẻ, ngân hàng phải quyết định chấp nhận hay từ chối giao dịch trước khi máy
+POS trả kết quả. Khoảng thời gian này chỉ vài trăm mili giây. Một hệ thống \textbf{xử lý theo
+lô} (batch processing) chạy mỗi đêm vẫn tìm ra thẻ bị đánh cắp, nhưng khi đó kẻ gian đã
+tiêu tiền suốt cả ngày. Muốn chặn giao dịch gian lận đầu tiên, hệ thống phải xét từng giao
+dịch ngay khi nó đến. Đó là bài toán của \textbf{xử lý luồng} (stream processing).
+
+Đề tài xây dựng một nguyên mẫu như vậy theo \textbf{kiến trúc Kappa}~\cite{kreps2014kappa}:
+mọi sự kiện ghi vào một log Kafka, một job Apache Flink duy nhất ra quyết định, và cùng log
+đó nuôi tầng phân tích. Nhóm muốn kiểm chứng trên số đo thật xem kiến trúc này đạt được
+độ trễ và thông lượng nào khi chạy trên phần cứng nhỏ.
 
 \section{Mục tiêu}
 \label{sec:muc_tieu}
-\dy{Độ trễ quyết định p95 dưới 200 ms; thông lượng 10k sự kiện/s; chạy trên một máy laptop. Nguồn: docs/spec.md mục 1.}
+Hệ thống có ba mục tiêu đo được:
+\begin{itemize}
+  \item \textbf{Độ trễ:} \acrshort{p95} độ trễ quyết định dưới \num{200} ms, tính từ lúc
+  giao dịch được gửi đến lúc quyết định có trên Kafka.
+  \item \textbf{Thông lượng:} \num{10000} sự kiện mỗi giây.
+  \item \textbf{Phần cứng:} toàn bộ chạy trên một máy laptop, trong Docker Desktop có
+  \num{8} GB bộ nhớ.
+\end{itemize}
+Mỗi giao dịch nhận một trong ba quyết định: \texttt{approve}, \texttt{review} hoặc
+\texttt{decline}.
 
 \section{Phạm vi}
 \label{sec:pham_vi}
-\dy{Dữ liệu Sparkov (fraudTrain.csv), nhãn trễ 7 ngày, một máy Docker Desktop 8 GB; những gì không làm (không HA, không hệ thống thanh toán thật).}
+\textbf{Dữ liệu.} Hệ thống dùng tập dữ liệu tổng hợp Sparkov (\texttt{fraudTrain.csv}):
+\num{1296675} giao dịch, \num{0.58}\% là gian lận. Nhãn gian lận đến trễ \num{7} ngày theo
+event time, giống thực tế khi chủ thẻ báo mất thẻ sau vài ngày.
+
+\textbf{Nằm ngoài phạm vi:}
+\begin{itemize}
+  \item tính sẵn sàng cao (HA): Kafka, Flink và ClickHouse mỗi thứ chỉ có một nút;
+  \item hệ thống thanh toán thật: gateway chỉ mô phỏng phía POS;
+  \item TLS, SASL và kho bí mật.
+\end{itemize}
 
 \section{Đóng góp}
 \label{sec:dong_gop}
-\dy{Liệt kê ngắn: pipeline chạy được end-to-end, bộ thực nghiệm E1--E4 tái lập được, các sai lệch so với tài liệu nhóm có số liệu kèm theo.}
+\begin{itemize}
+  \item Một pipeline chạy end-to-end bằng một lệnh \texttt{make up}: Kafka, Flink,
+  ClickHouse và Grafana, với hợp đồng dữ liệu được kiểm thử
+  (Chương~\ref{chap:thiet_ke} và~\ref{chap:hien_thuc}).
+  \item Bốn thực nghiệm E1--E4 về thông lượng, độ trễ, độ chính xác, luật và Bloom filter,
+  tái lập được bằng lệnh \texttt{make} (Chương~\ref{chap:danh_gia},
+  Phụ lục~\ref{app:tai_lap}).
+  \item Hai mươi sai lệch so với tài liệu thiết kế của nhóm, mỗi sai lệch có lý do và số
+  đo kèm theo (Phụ lục~\ref{app:sai_lech}).
+\end{itemize}
 
 \section{Cấu trúc báo cáo}
 \label{sec:cau_truc}
-\dy{Một câu cho mỗi chương 2--7 và phụ lục.}
+\begin{itemize}
+  \item Chương~\ref{chap:tong_quan} so sánh xử lý theo lô với xử lý luồng, kiến trúc Lambda
+  với Kappa, các hệ xử lý luồng và các hệ phát hiện gian lận liên quan.
+  \item Chương~\ref{chap:co_so} trình bày cơ sở lý thuyết: event time, trạng thái theo
+  khóa và checkpoint, Bloom filter, hồi quy logistic trực tuyến, nhãn trễ và các độ đo.
+  \item Chương~\ref{chap:thiet_ke} mô tả kiến trúc, các topic, job Flink, bộ phát hiện và
+  hàm quyết định.
+  \item Chương~\ref{chap:hien_thuc} mô tả hiện thực: Docker Compose, generator, ClickHouse,
+  Grafana, gateway, harness, kiểm thử và bảo mật.
+  \item Chương~\ref{chap:danh_gia} trình bày kết quả E1--E4.
+  \item Chương~\ref{chap:ket_luan} tóm tắt kết quả và hướng phát triển.
+  \item Phụ lục~\ref{app:sai_lech} liệt kê các sai lệch; Phụ lục~\ref{app:tai_lap} cho lệnh
+  tái lập.
+\end{itemize}
