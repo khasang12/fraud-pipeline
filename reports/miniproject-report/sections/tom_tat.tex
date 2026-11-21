@@ -2,28 +2,38 @@
 \thispagestyle{empty}
 \addcontentsline{toc}{chapter}{Tóm tắt}
 
-Phát hiện gian lận thẻ thanh toán đòi hỏi hệ thống đưa ra quyết định cho từng giao dịch
-trước khi giao dịch được chấp nhận, tức là trong khoảng \num{200} ms. Trong bối cảnh đó, các
-phương pháp xử lý theo lô thường phát hiện gian lận quá muộn để có thể ngăn chặn. Báo cáo
-này trình bày một nguyên mẫu xử lý luồng cho bài toán trên, được thiết kế để vận hành hoàn
-toàn trên một máy laptop.
+\textbf{Bài toán.} Khi một thẻ bị đánh cắp, ngân hàng cần chặn giao dịch gian lận
+\emph{ngay lúc thanh toán}, chứ không phải sau khi đối soát vào cuối ngày. Vì vậy, mỗi giao
+dịch phải được kiểm tra và có quyết định chỉ trong vài trăm mili giây. Nhóm đặt mục tiêu
+\textbf{dưới \num{200} ms} cho mỗi quyết định.
 
-Hệ thống được xây dựng theo kiến trúc Kappa, trong đó Kafka đóng vai trò log chung cho giao
-dịch, nhãn, quyết định và cảnh báo. Một job PyFlink phân khóa theo thẻ kết hợp ba luật
-(velocity, impossible travel và blacklist dựa trên Bloom filter) với một mô hình hồi quy
-logistic học trực tuyến từ các nhãn đến trễ \num{7} ngày. ClickHouse nạp dữ liệu của mọi
-topic trực tiếp từ Kafka, và Grafana hiển thị một dashboard được sinh từ mã nguồn. Toàn bộ
-hệ thống được triển khai bằng Docker Compose trong giới hạn \num{8} GB bộ nhớ.
+\textbf{Giải pháp.} Nhóm xây dựng một hệ thống \emph{xử lý luồng} (stream processing) chạy
+trọn vẹn trên \textbf{một máy laptop}. Hệ thống hoạt động như sau:
+\begin{itemize}
+  \item Mọi giao dịch được ghi vào \textbf{Kafka}, một nhật ký sự kiện dùng chung.
+  \item Một chương trình \textbf{Apache Flink} đọc từng giao dịch, áp dụng ba luật phát hiện
+  và một mô hình học máy, rồi trả về một trong ba quyết định: \emph{chấp nhận}, \emph{chuyển
+  kiểm tra} hoặc \emph{từ chối}.
+  \item Mô hình tự học dần từ các nhãn gian lận, vốn chỉ đến sau \num{7} ngày.
+  \item \textbf{ClickHouse} lưu toàn bộ dữ liệu để phân tích, và \textbf{Grafana} hiển thị kết
+  quả theo thời gian thực.
+\end{itemize}
 
-Các thực nghiệm được tiến hành trên toàn bộ tập dữ liệu Sparkov \texttt{fraudTrain.csv}, gồm
-\num{1296675} giao dịch. Thực nghiệm E1 cho thấy mỗi TaskManager xử lý khoảng \num{3200}
-quyết định mỗi giây, và ba TaskManager đạt ít nhất \num{7200} quyết định mỗi giây, chưa đạt
-mục tiêu \num{10000} sự kiện mỗi giây trên một máy. Thực nghiệm E2 cho thấy mục tiêu độ trễ
-\num{200} ms được duy trì đến mức tải \num{1000} sự kiện mỗi giây, với p95 bằng \num{37} ms.
-Ở thực nghiệm E3, mô hình đạt PR-AUC \num{0.216} và ROC-AUC \num{0.825}. Thực nghiệm E4 xác
-nhận Bloom filter chứa gần \num{1} triệu phần tử có tỉ lệ dương tính giả \num{0.994}\%, phù
-hợp với mức thiết kế \num{1}\%. Mọi kết quả đều có thể tái lập bằng các lệnh \texttt{make}
-đi kèm.
+\textbf{Kết quả.} Nhóm thử nghiệm trên \num{1296675} giao dịch của tập dữ liệu Sparkov:
+\begin{itemize}
+  \item \textbf{Độ trễ:} mục tiêu \num{200} ms đạt được khi tải không vượt quá
+  \textbf{\num{1000} giao dịch/giây}; ở mức này, \num{95}\% quyết định có trong vòng
+  \num{37} ms.
+  \item \textbf{Thông lượng:} một tiến trình xử lý (TaskManager) đạt khoảng \num{3200} quyết
+  định/giây; ba tiến trình chạy song song trên cùng máy đạt hơn \num{7200}/giây, nhưng khi đó
+  độ trễ tăng lên vài giây. Hệ thống \emph{chưa đạt} mục tiêu \num{10000} giao dịch/giây.
+  \item \textbf{Độ chính xác:} mô hình đạt PR-AUC \num{0.216}, cao gấp khoảng \num{37} lần
+  so với đoán ngẫu nhiên (\num{0.0058}).
+  \item \textbf{Bloom filter:} tỉ lệ báo nhầm \num{0.994}\% với gần \num{1} triệu thẻ, đúng
+  với thiết kế \num{1}\%.
+\end{itemize}
+Giới hạn chính về thông lượng đến từ Python: mỗi tiến trình chỉ thực thi mã Python trên
+\emph{một luồng tại một thời điểm} (GIL), nên muốn nhanh hơn phải thêm tiến trình.
 
 \vspace{0.5em}
 \noindent\textbf{Từ khóa:} phát hiện gian lận, xử lý luồng, kiến trúc Kappa, Apache Flink,
