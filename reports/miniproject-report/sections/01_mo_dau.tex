@@ -41,9 +41,9 @@ hiện, nhưng thời điểm áp dụng khác nhau. Mốc thời gian chỉ man
 processing) hướng đến giải quyết.
 
 Trên cơ sở đó, đề tài xây dựng một nguyên mẫu phát hiện gian lận theo \textbf{kiến trúc
-Kappa}~\cite{kreps2014kappa}. Trong kiến trúc này, mọi sự kiện được ghi vào \emph{một nhật ký
-sự kiện dùng chung} (log) trên Kafka, một job Apache Flink duy nhất đưa ra quyết định, và
-cũng chính nhật ký đó cung cấp dữ liệu cho tầng phân tích. Mục đích của nhóm là kiểm chứng,
+Kappa}~\cite{kreps2014kappa}. Trong kiến trúc này, mọi sự kiện được ghi vào một \textbf{log sự kiện
+dùng chung} (shared log) trên Kafka, một job Apache Flink duy nhất đưa ra quyết định, và
+cũng chính log đó cung cấp dữ liệu cho tầng phân tích. Mục đích của nhóm là kiểm chứng,
 bằng số liệu đo đạc thực tế, mức độ trễ, thông lượng và độ chính xác mà kiến trúc này đạt
 được khi triển khai trên phần cứng hạn chế.
 
@@ -66,7 +66,7 @@ Với mỗi giao dịch, hệ thống đưa ra một trong ba quyết định: \
 
 \section{Phạm vi}
 \label{sec:pham_vi}
-Đề tài sử dụng tập dữ liệu tổng hợp \textbf{Sparkov} (\texttt{fraudTrain.csv}) gồm
+Đề tài sử dụng tập dữ liệu tổng hợp \textbf{Sparkov}~\cite{sparkov2020kaggle} (\texttt{fraudTrain.csv}) gồm
 \num{1296675} giao dịch, trong đó chỉ \textbf{\num{0.58}\%} là giao dịch gian lận. Nhãn gian
 lận được đưa vào hệ thống \textbf{trễ \num{7} ngày} theo thời gian sự kiện (event time), nhằm
 phản ánh thực tế rằng chủ thẻ thường chỉ phát hiện và báo cáo gian lận sau vài ngày. Vì là
@@ -97,6 +97,26 @@ Các nội dung sau \emph{nằm ngoài phạm vi} của đề tài:
   tổng hợp Sparkov (Chương~\ref{chap:danh_gia}).
 \end{itemize}
 
+\section{Phân công công việc}
+\label{sec:phan_cong}
+Bảng~\ref{tab:phan_cong} trình bày phân công công việc giữa ba thành viên của nhóm.
+
+\begin{table}[H]
+\centering\small
+\caption{Phân công công việc}
+\label{tab:phan_cong}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.42\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}@{}}
+\toprule
+Thành viên & Phần hệ thống & Chương báo cáo\\
+\midrule
+Kha Sang & hạ tầng Docker Compose, schema contract, generator, ClickHouse, Grafana, công cụ
+thực nghiệm & Tóm tắt, 1, 5, phụ lục\\
+Nguyễn Văn Tâm & các luật phát hiện, hàm \texttt{decide()}, gateway & 2, 4\\
+Lê Đức Phương & mô hình học trực tuyến, thực nghiệm E1--E4 & 3, 6, 7\\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{Cấu trúc báo cáo}
 \label{sec:cau_truc}
 Phần còn lại của báo cáo được tổ chức như sau:
@@ -108,7 +128,7 @@ Phần còn lại của báo cáo được tổ chức như sau:
   thái theo khóa và checkpoint, Bloom filter, hồi quy logistic trực tuyến, học với nhãn trễ
   và các độ đo đánh giá.
   \item \textbf{Chương~\ref{chap:thiet_ke}} mô tả kiến trúc hệ thống, các topic, job Flink,
-  các bộ phát hiện và hàm quyết định.
+  các luật phát hiện và hàm quyết định.
   \item \textbf{Chương~\ref{chap:hien_thuc}} trình bày phần hiện thực: Docker Compose, bộ sinh
   dữ liệu, ClickHouse, Grafana, gateway, công cụ thực nghiệm, kiểm thử và bảo mật.
   \item \textbf{Chương~\ref{chap:danh_gia}} báo cáo kết quả của bốn thực nghiệm E1--E4.

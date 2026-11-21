@@ -2,7 +2,7 @@
 \label{chap:thiet_ke}
 
 Chương này trình bày thiết kế của hệ thống: kiến trúc tổng thể, các topic và schema contract,
-cấu trúc của job Flink, ba bộ phát hiện, hàm ra quyết định và các lựa chọn thiết kế quan trọng.
+cấu trúc của job Flink, ba luật phát hiện, hàm ra quyết định và các lựa chọn thiết kế quan trọng.
 Phần hiện thực cụ thể được trình bày ở Chương~\ref{chap:hien_thuc}.
 
 \section{Kiến trúc tổng thể}
@@ -94,31 +94,31 @@ thẻ luôn được xử lý bởi cùng một toán tử.
 \draw[arr] (f.east |- d) -- (d);
 \draw[side] (f.east |- a) -- (a);
 \draw[side] (pl) -- (q);
-\draw[side] (pt.east) -- ++(0.4,0) |- (q.east);
 \node[font=\scriptsize, red!70!black, anchor=east] at (q.west) {bản ghi lỗi\ };
 \end{tikzpicture}
 \caption[Luồng toán tử của job Flink]{Luồng toán tử của job Flink. Đường nét liền là luồng
-chính; đường nét đứt là các đầu ra phụ (cảnh báo, bản ghi lỗi).}
+chính; đường nét đứt là các đầu ra phụ. Bản ghi lỗi từ cả hai bước kiểm tra contract đều được
+ghi vào \texttt{dlq.v1}.}
 \label{fig:flink_job}
 \end{figure}
 
 Toán tử trung tâm \texttt{FraudFunction} có hai nhánh xử lý:
 \begin{itemize}
-  \item \textbf{Khi nhận giao dịch:} chạy lần lượt ba bộ phát hiện trên trạng thái của thẻ, tính
+  \item \textbf{Khi nhận giao dịch:} chạy lần lượt ba luật phát hiện trên trạng thái của thẻ, tính
   điểm của mô hình, gọi \texttt{decide()}, rồi ghi quyết định ra \texttt{decisions.v1} và các
   cảnh báo ra \texttt{alerts.v1}.
   \item \textbf{Khi nhận nhãn:} chuyển nhãn cho mô hình để cập nhật trọng số.
 \end{itemize}
 
-\textbf{Trạng thái và khôi phục.} Mỗi bộ phát hiện có một ô trạng thái riêng cho từng thẻ, do
+\textbf{Trạng thái và khôi phục.} Mỗi luật phát hiện có một ô trạng thái riêng cho từng thẻ, do
 Flink quản lý. Trạng thái có \textbf{thời hạn \num{24} giờ}: thẻ không hoạt động quá thời hạn
 này sẽ bị xóa trạng thái, nên bộ nhớ không tăng mãi. Flink tạo checkpoint mỗi \num{10} giây
-với ngữ nghĩa \emph{ít nhất một lần} (at-least-once); sau sự cố, một số quyết định có thể được
+với ngữ nghĩa \textbf{ít nhất một lần} (at-least-once); sau sự cố, một số quyết định có thể được
 ghi lại và ClickHouse loại bản trùng.
 
-\section{Các bộ phát hiện}
+\section{Các luật phát hiện}
 \label{sec:detectors}
-Mỗi bộ phát hiện là một \textbf{hàm thuần} có dạng
+Mỗi luật phát hiện là một \textbf{hàm thuần} có dạng
 \[
   \texttt{detect}(\textit{giao dịch}, \textit{trạng thái}) \rightarrow
   (\textit{cảnh báo hoặc rỗng}, \textit{trạng thái mới}).
@@ -128,7 +128,7 @@ Hàm không phụ thuộc Flink: trạng thái được truyền vào và trả 
 
 \begin{table}[H]
 \centering\small
-\caption{Ba bộ phát hiện}
+\caption{Ba luật phát hiện}
 \label{tab:luat}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.18\textwidth}@{}}
 \toprule
@@ -147,10 +147,9 @@ báo cáo\\
 \textbf{Velocity (tần suất giao dịch).} \emph{Định nghĩa:} với mỗi giao dịch mới, luật đếm số
 giao dịch của cùng thẻ trong \num{1} giờ gần nhất, tính cả giao dịch hiện tại; nếu số này
 \textbf{lớn hơn \num{4}}, giao dịch hiện tại bị cảnh báo. Ý tưởng là kẻ gian thường tiêu tiền
-dồn dập trước khi thẻ bị khóa. Để đếm, luật lưu thời điểm các giao dịch trong cửa sổ trượt
-\num{1} giờ (Hình~\ref{fig:velocity}). Cửa sổ ban đầu \num{60} giây không sinh
-cảnh báo nào trên dữ liệu Sparkov; cửa sổ \num{1} giờ cho precision \num{21.3}\%, gấp khoảng
-\num{37} lần tỉ lệ gian lận nền.
+dồn dập trước khi thẻ bị khóa. Để đếm, luật lưu thời điểm các giao dịch trong \textbf{cửa sổ trượt} (sliding window)
+\num{1} giờ (Hình~\ref{fig:velocity}). Cửa sổ \num{1} giờ được chọn vì trên dữ liệu Sparkov,
+cửa sổ ngắn như \num{60} giây hầu như không bao giờ đạt ngưỡng.
 
 \begin{figure}[H]
 \centering
@@ -185,8 +184,48 @@ trạng thái.
 \textbf{nằm trong danh sách các thẻ đã bị báo cáo} là bị mất hoặc bị đánh cắp. Danh sách đen
 được thiết kế cho khoảng một triệu thẻ, nên nhóm dùng
 \textbf{Bloom filter} (Mục~\ref{sec:bloom}) với \num{9585058} bit và \num{7} hàm băm, chiếm
-khoảng \num{1.2} MB. Bảy vị trí bit được sinh từ một giá trị SHA-256 bằng kỹ thuật băm kép.
+khoảng \num{1.2} MB. Bảy vị trí bit được sinh từ một giá trị SHA-256 bằng kỹ thuật \textbf{băm kép} (double hashing).
 Danh sách được nạp từ tệp khi toán tử khởi động.
+
+\section{Mô hình học máy}
+\label{sec:mo_hinh}
+Mô hình là \textbf{hồi quy logistic học trực tuyến} (Mục~\ref{sec:logreg}), viết hoàn toàn bằng
+thư viện chuẩn của Python. Bảng~\ref{tab:dac_trung} liệt kê bảy đặc trưng được trích từ mỗi giao
+dịch; đặc trưng số được chuẩn hóa bằng trung bình và phương sai chạy (thuật toán Welford), còn
+đặc trưng phân loại được mã hóa one-hot.
+
+\begin{table}[H]
+\centering\small
+\caption{Các đặc trưng của mô hình}
+\label{tab:dac_trung}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.62\textwidth}@{}}
+\toprule
+Đặc trưng & Ý nghĩa\\
+\midrule
+\texttt{amount\_log} & $\log(1 + \textit{số tiền})$, giảm ảnh hưởng của các giao dịch rất lớn\\
+\texttt{hour} & giờ trong ngày của giao dịch\\
+\texttt{day\_of\_week} & ngày trong tuần\\
+\texttt{category} & loại cửa hàng (one-hot)\\
+\texttt{is\_online} & \num{1} nếu giao dịch trực tuyến, \num{0} nếu quẹt thẻ trực tiếp\\
+\texttt{lat}, \texttt{lon} & tọa độ cửa hàng\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Các siêu tham số được cố định như sau:
+\begin{itemize}
+  \item tốc độ học của trọng số $\eta = \num{0.05}$ và của hệ số chặn $\eta_b = \num{0.01}$;
+  \item hệ số điều chuẩn $L_2$ là $\lambda = 10^{-4}$;
+  \item \textbf{hệ số chặn khởi tạo bằng $-4$}, tương ứng xác suất ban đầu khoảng \num{1.8}\%, gần
+  tỉ lệ gian lận thấp của dữ liệu;
+  \item bộ đệm đặc trưng chờ nhãn giữ tối đa \textbf{\num{50000}} giao dịch theo thứ tự vào trước
+  ra trước; nếu nhãn chưa đến khi bộ đệm đầy, giao dịch cũ nhất bị bỏ.
+\end{itemize}
+
+Mô hình và bộ đệm là biến toàn cục trong tiến trình Python của mỗi TaskManager, \emph{không} nằm
+trong trạng thái do Flink quản lý. Lựa chọn này giữ mã mô hình độc lập với Flink và dễ kiểm thử;
+đổi lại, \textbf{mô hình học lại từ đầu khi TaskManager khởi động lại}. Ngoài ra, các đặc trưng chỉ
+lấy từ từng giao dịch, chưa có lịch sử chi tiêu theo thẻ.
 
 \section{Hàm quyết định}
 \label{sec:decide}
@@ -230,16 +269,14 @@ Quyết định luôn ghi kèm điểm và danh sách lý do (tên các luật �
 cao), để chuyên viên kiểm tra biết vì sao giao dịch bị gắn cờ.
 
 \section{Các lựa chọn thiết kế}
-\label{sec:sai_lech_thiet_ke}
+\label{sec:lua_chon}
 Trong quá trình xây dựng, nhóm đưa ra một số lựa chọn có ảnh hưởng đáng kể đến hệ thống:
 \begin{itemize}
   \item \textbf{Không dùng watermark.} Job không có cửa sổ hay bộ hẹn giờ theo event time, nên
   watermark không thay đổi quyết định nào; các luật đọc trực tiếp event time của từng giao
   dịch. Bỏ watermark loại được hai toán tử Python trên mỗi bản ghi và \emph{tăng năng lực từ
-  \num{2222} lên \num{3514} quyết định mỗi giây}.
-  \item \textbf{Mô hình nằm ngoài trạng thái của Flink.} Mô hình là biến toàn cục trong mỗi
-  TaskManager, giúp mã mô hình không phụ thuộc Flink và dễ kiểm thử. Đổi lại, \emph{mô hình học
-  lại từ đầu khi TaskManager khởi động lại}.
+  \num{2222} lên \num{3514} quyết định mỗi giây} (đo trên một TaskManager, nhãn chạy song song).
+  \item \textbf{Mô hình nằm ngoài trạng thái của Flink} (Mục~\ref{sec:mo_hinh}).
   \item \textbf{Không luật nào tự từ chối giao dịch.} Di chuyển bất khả thi có precision chỉ
   khoảng \num{1}\% trên dữ liệu Sparkov, còn danh sách đen có precision gần tỉ lệ nền; vì vậy cả
   ba luật chỉ chuyển giao dịch sang kiểm tra thủ công.

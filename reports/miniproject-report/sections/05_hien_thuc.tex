@@ -11,7 +11,7 @@ bằng hai lệnh \texttt{make env} và \texttt{make up}.
 \section{Bộ dịch vụ Docker Compose}
 \label{sec:compose}
 
-Toàn bộ hệ thống được mô tả trong một tệp \texttt{docker-compose.yml}, gồm các dịch vụ liệt
+Toàn bộ hệ thống, gọi chung là \textbf{stack}, được mô tả trong một tệp \texttt{docker-compose.yml}, gồm các dịch vụ liệt
 kê ở Bảng~\ref{tab:dich_vu}. Để bảo đảm khả năng tái lập, mọi image bên ngoài đều được
 \textbf{ghim theo tag phiên bản chính xác}. Ba image do nhóm tự xây dựng (Flink, generator và
 gateway) chạy dưới quyền một người dùng thường thay vì root.
@@ -39,9 +39,8 @@ Dịch vụ & Image & Vai trò & RAM\\
 
 Các giới hạn bộ nhớ mặc định được chọn cho Docker Desktop có \textbf{\num{8} GB} bộ nhớ.
 Đây là \emph{giới hạn trên} của từng dịch vụ chứ không phải lượng bộ nhớ được giữ trước;
-generator và gateway chỉ chạy trong lúc thực nghiệm. Trong quá trình thử nghiệm, Grafana với giới hạn \num{384} MB bị hệ điều hành
-dừng do hết bộ nhớ khi dashboard làm mới với chu kỳ \num{1}--\num{2} giây; vì vậy giới hạn
-này được nâng lên \num{768} MB. Mỗi giới hạn được đọc từ một biến môi trường
+generator và gateway chỉ chạy trong lúc thực nghiệm. Grafana được cấp \num{768} MB vì plugin
+ClickHouse tốn nhiều bộ nhớ khi dashboard làm mới với chu kỳ \num{1}--\num{2} giây. Mỗi giới hạn được đọc từ một biến môi trường
 (\texttt{TM\_MEM}, \texttt{GRAFANA\_MEM}, \dots), nhờ đó thực nghiệm E1 có thể thay đổi cấu
 hình tài nguyên mà không cần sửa tệp Compose.
 
@@ -150,8 +149,8 @@ tương tự thực tế khi chủ thẻ phát hiện và báo cáo gian lận s
 Generator gửi nhãn cho \emph{mọi} giao dịch chứ không chỉ các giao dịch gian lận, vì mô hình
 cần cả mẫu âm để học. Cái giá của lựa chọn này là \textbf{số thông điệp mà job phải xử
 lý tăng gấp đôi}: ở tải \num{2000} giao dịch mỗi giây, job thực tế xử lý khoảng \num{4000}
-thông điệp mỗi giây. Đây là một trong các nguyên nhân khiến độ trễ tăng mạnh trong khoảng
-\num{1500}--\num{2000} giao dịch mỗi giây (Mục~\ref{sec:e2}).
+thông điệp mỗi giây, nên năng lực tính theo giao dịch chỉ bằng khoảng một nửa năng lực xử lý
+thông điệp của job (Mục~\ref{sec:e1}--\ref{sec:e2}).
 
 \textbf{Tốc độ phát và độ tin cậy.} Một bộ giới hạn tốc độ dạng token bucket giữ lưu lượng ở
 mức \texttt{REPLAY\_RATE} giao dịch mỗi giây. Producer được cấu hình với \texttt{acks=all},
@@ -201,14 +200,14 @@ Bốn topic còn lại đi theo cùng một mẫu.}
 
 \textbf{Bảng Kafka engine.} Bảng này giữ các trường thời gian và số tiền \emph{dưới dạng
 chuỗi}, đúng như trong JSON nhận được; việc chuyển kiểu được dời sang bước sau. Mỗi bảng tự
-thiết lập \texttt{kafka\_flush\_interval\_ms = 500} thay cho thiết lập
-toàn cục được đề xuất trong tài liệu nhóm. Bên cạnh đó, chế độ
+thiết lập \texttt{kafka\_flush\_interval\_ms = 500}, nên chu kỳ ghi chỉ áp dụng cho các bảng
+Kafka. Bên cạnh đó, chế độ
 \texttt{kafka\_handle\_error\_mode = 'stream'} ghi các thông điệp JSON không hợp lệ vào cột
 \texttt{\_error} thay vì báo lỗi.
 
 \textbf{MV không làm dừng quá trình nạp khi gặp dòng lỗi.} \acrshort{mv} chuyển đổi kiểu dữ
 liệu bằng các hàm \texttt{*OrNull}, sau đó lọc bỏ dòng không hợp lệ bằng mệnh đề
-\texttt{WHERE}. Nguyên tắc này xuất phát từ một sự cố thực tế: \textbf{khi MV ném lỗi
+\texttt{WHERE}. Lý do là \textbf{khi MV ném lỗi
 trên một dòng, ClickHouse sẽ đọc lại cùng một lô dữ liệu vô thời hạn và topic đó ngừng được
 nạp}. Cái giá phải trả là các dòng thiếu trường bị bỏ qua mà không được đếm; chỉ JSON hỏng
 được ghi nhận qua cột \texttt{\_error}. Mã~\ref{lst:mv} trình bày MV của topic
@@ -251,7 +250,7 @@ view này.
 Dashboard \emph{Fraud pipeline} được lưu trong tệp \texttt{grafana/dashboards/fraud.json}, và
 tệp này được sinh tự động bởi script \texttt{build\_dashboard.py} chứ không được chỉnh sửa
 thủ công. Giao diện Grafana cũng bị khóa chỉnh sửa (\texttt{allowUiUpdates: false}). Nhờ
-vậy, mọi thay đổi trên dashboard đều đi qua Git và được review như mã nguồn.
+vậy, mọi thay đổi trên dashboard đều đi qua Git và được rà soát như mã nguồn.
 
 Dashboard gồm sáu panel, tất cả đều truy vấn ClickHouse thông qua plugin
 \texttt{grafana-clickhouse-datasource} phiên bản 4.22.1, với chu kỳ làm mới mặc định
@@ -301,16 +300,16 @@ tắc fail open.}
 
 Gateway gửi các giao dịch thăm dò với tốc độ \num{50} yêu cầu mỗi giây, mỗi giao dịch có mã
 mang tiền tố \texttt{gw-}. Các giao dịch này luân phiên trên \num{10000} thẻ riêng, nên
-\textbf{không ảnh hưởng đến trạng thái của các thẻ thật}. Mỗi thẻ thăm dò được dùng lại sau
-khoảng \num{200} giây. Do luật velocity xét cửa sổ \num{1} giờ, ở các bước cuối của E2
-(từ bước thứ năm trở đi) một thẻ thăm dò có thể vượt bốn giao dịch trong một giờ và bị chuyển
-sang \texttt{review}. Điều này chỉ đổi loại quyết định của giao dịch thăm dò, không ảnh hưởng
+\textbf{không ảnh hưởng đến trạng thái của các thẻ thật}. Công cụ thực nghiệm khởi động lại
+gateway ở mỗi mức tải, nên mỗi thẻ thăm dò được dùng một lần trong mỗi mức \num{120} giây. Do
+luật velocity xét cửa sổ \num{1} giờ, từ mức tải thứ năm của E2 trở đi, một thẻ thăm dò đã có
+hơn bốn giao dịch trong một giờ và bị chuyển sang \texttt{review}. Điều này chỉ đổi loại quyết định của giao dịch thăm dò, không ảnh hưởng
 đến phép đo độ trễ.
 
 Vì quyết định được ghi mà không có khóa Kafka, gateway phải đọc tất cả phân vùng của
 \texttt{decisions.v1}, bắt đầu từ offset cuối. Nếu quyết định không trở về trong vòng
 \num{200} ms, gateway áp dụng \textbf{cơ chế mặc định cho qua} (fail open), tức là chấp nhận
-giao dịch, bởi một hệ thống thanh toán không nên từ chối khách hàng chỉ vì bộ phát hiện phản
+giao dịch, bởi một hệ thống thanh toán không nên từ chối khách hàng chỉ vì hệ thống phát hiện phản
 hồi chậm. Gateway ghi nhận các phân vị p50, p95, p99 của \emph{độ trễ khứ hồi} cùng số lần
 fail open. Lưu ý rằng độ trễ khứ hồi khác với độ trễ quyết định ở Mục~\ref{sec:clickhouse}:
 nó còn bao gồm thời gian ghi quyết định ra Kafka và thời gian gateway đọc được quyết định.
@@ -342,8 +341,8 @@ hiện thành từng đợt.\\
 \texttt{gw-} và \texttt{demo-}, rồi tính precision, recall, \acrshort{prauc} và
 \acrshort{rocauc}.\\
 \texttt{tune\_thresholds.py} & E3 & Chọn ngưỡng cho \texttt{decide()} ở chế độ offline, dùng
-chính các bộ phát hiện và mô hình của job.\\
-\texttt{e4\_offline.py} & E4 & Chạy các bộ phát hiện và Bloom filter mà không cần Flink; đo số
+chính các luật phát hiện và mô hình của job.\\
+\texttt{e4\_offline.py} & E4 & Chạy các luật phát hiện và Bloom filter mà không cần Flink; đo số
 cảnh báo theo từng luật và \acrshort{fpr}.\\
 \bottomrule
 \end{tabular}
@@ -351,7 +350,7 @@ cảnh báo theo từng luật và \acrshort{fpr}.\\
 
 \textbf{Mỗi lần quét tải đều chạy trên một stack mới} (\texttt{make reset up}). Nếu phát lại
 các dòng dữ liệu mà hệ thống đã xử lý, trạng thái của từng thẻ đã chứa các giao dịch của lần
-chạy trước, nên các bộ phát hiện đánh giá lại những giao dịch này trong một ngữ cảnh khác;
+chạy trước, nên các luật phát hiện đánh giá lại những giao dịch này trong một ngữ cảnh khác;
 đồng thời \texttt{ReplacingMergeTree} thay quyết định cũ bằng quyết định mới. Khi đó, số liệu
 giữa các lần chạy bị lẫn vào nhau.
 
@@ -360,8 +359,8 @@ giữa các lần chạy bị lẫn vào nhau.
 
 Chiến lược kiểm thử được chia thành ba tầng:
 \begin{itemize}
-  \item \textbf{Kiểm thử đơn vị} (\texttt{tests/unit/}) bao phủ các bộ phát hiện, mô hình,
-  generator, gateway và công cụ thực nghiệm. Do các bộ phát hiện được viết dưới dạng hàm
+  \item \textbf{Kiểm thử đơn vị} (\texttt{tests/unit/}) bao phủ các luật phát hiện, mô hình,
+  generator, gateway và công cụ thực nghiệm. Do các luật phát hiện được viết dưới dạng hàm
   thuần, không phụ thuộc vào Flink, các kiểm thử này chạy được mà không cần cluster.
   \item \textbf{Contract test} (\texttt{tests/contract/}) bảo đảm các JSON Schema trong
   \texttt{contracts/schemas/} khớp với các dataclass trong gói \texttt{contracts}. Schema được

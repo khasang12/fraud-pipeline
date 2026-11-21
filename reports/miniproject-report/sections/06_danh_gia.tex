@@ -14,10 +14,13 @@ Mọi thực nghiệm dùng chung các điều kiện sau:
   \item \textbf{Dữ liệu:} toàn bộ tập \texttt{fraudTrain.csv} gồm \num{1296675} giao dịch,
   trong đó \num{7506} giao dịch là gian lận (\num{0.58}\%).
   \item \textbf{Phần cứng:} một máy Apple Silicon chạy Docker Desktop; máy ảo Docker có
-  \num{11} CPU và \num{7.65} GiB bộ nhớ. Không có dự án nào khác chạy song song trong máy ảo.
-  \item \textbf{Blacklist:} tắt trong E1--E3, vì một thẻ nằm trong danh sách sẽ bị gắn cờ ở
+  \num{11} CPU và \num{7.65} GiB bộ nhớ. Các lượt E1 và E2 chạy khi không có dự án nào khác
+  trong máy ảo; riêng lượt phát lại toàn bộ dùng cho E3 có một dự án khác chạy song song, điều này
+  chỉ ảnh hưởng đến độ trễ chứ không ảnh hưởng đến các quyết định được chấm điểm.
+  \item \textbf{Danh sách đen:} tắt trong E1--E3, vì một thẻ nằm trong danh sách sẽ bị gắn cờ ở
   mọi giao dịch; E4 đánh giá Bloom filter riêng ở chế độ offline.
-  \item \textbf{Tái lập:} mỗi lượt chạy bắt đầu từ một stack mới; lệnh cụ thể nằm ở
+  \item \textbf{Tái lập:} mỗi lượt chạy bắt đầu từ một \emph{stack} mới, tức toàn bộ dịch vụ được
+  dựng lại với dữ liệu trống; lệnh cụ thể nằm ở
   Phụ lục~\ref{app:tai_lap}.
 \end{itemize}
 
@@ -41,6 +44,10 @@ có làm thông lượng tăng tương ứng hay không, và một máy đạt �
   \item \textbf{Thông lượng duy trì} được tính bằng số dòng đã gửi trừ phần tồn đọng còn lại
   khi dừng, chia cho thời gian phát lại, lấy ở các mức mà job bắt đầu tụt lại phía sau.
   \item Mỗi cấu hình chạy \emph{một lần}.
+  \item Ngoài ra, một \textbf{lượt cơ sở} với một TaskManager có cấu hình mặc định (\num{3} CPU,
+  \num{2.5} GB) chạy \emph{ba lần} ở các mức \num{1000}, \num{2500}, \num{5000} và \num{10000}
+  giao dịch mỗi giây, mỗi mức \num{60} giây. Cấu hình này giống E2 nhưng khác cấu hình một
+  TaskManager của lượt mở rộng ở trên (\num{2} CPU, \num{1.4} GB).
 \end{itemize}
 
 \subsection{Kết quả}
@@ -48,7 +55,9 @@ Bảng~\ref{tab:e1_scaling} và Hình~\ref{fig:e1_scaling} trình bày kết qu�
 duy trì khoảng \textbf{\num{3200} quyết định mỗi giây}; ba TaskManager đạt \textbf{ít nhất
 \num{7200} quyết định mỗi giây}. Với ba TaskManager, hệ thống theo kịp tải đến
 \num{7500}/s. Ở mức \num{10000}/s, generator chỉ phát được \num{7772}/s và job xử lý khoảng
-\num{93}\% lượng nhận vào.
+\num{93}\% lượng nhận vào. Ở lượt cơ sở, năng lực duy trì của một TaskManager là
+\num{3000}--\num{3300} quyết định mỗi giây, và hệ thống theo kịp mức \num{2500}/s ở hai trong ba
+lần lặp.
 
 \begin{table}[H]
 \centering\small
@@ -75,7 +84,9 @@ từng mức tải, mỗi đường ứng với một số TaskManager.}
 
 \subsection{Phân tích}
 \begin{itemize}
-  \item \textbf{Thông lượng tăng gần tuyến tính theo số TaskManager.} Điều này xác nhận nút
+  \item \textbf{Thông lượng tăng theo số TaskManager:} gần tuyến tính đến hai TaskManager (khoảng
+  \num{1.8} lần) và ít nhất \num{2.2} lần với ba TaskManager, khi generator bắt đầu trở thành giới
+  hạn. Điều này xác nhận nút
   thắt nằm ở GIL của từng trình thông dịch Python: muốn nhanh hơn phải thêm tiến trình chứ
   không thể thêm luồng.
   \item \textbf{Con số của ba TaskManager là cận dưới.} Ở mức \num{10000}/s, generator dùng
@@ -112,22 +123,26 @@ tả hành vi của độ trễ khi hệ thống bắt đầu quá tải.
 Bảng~\ref{tab:e2_latency} và Hình~\ref{fig:e2_latency} trình bày kết quả. Đến mức
 \textbf{\num{1000} giao dịch mỗi giây}, p95 trung vị chỉ \textbf{\num{37} ms} và p99 là
 \num{137} ms. Ở \num{1500}/s, p95 vẫn là \num{90} ms nhưng p99 tăng lên \num{488} ms. Từ
-\num{2000}/s, p95 vượt \num{500} ms. Ở \num{3000}/s, chỉ hai trong ba lần chạy theo kịp tải.
+\num{2000}/s, p95 vượt \num{500} ms và gateway phải fail open với khoảng một phần tư số giao
+dịch thăm dò. Độ trễ khứ hồi đo tại gateway bám sát p99 độ trễ quyết định ở mọi mức tải. Ở
+\num{3000}/s, chỉ hai trong ba lần chạy theo kịp tải.
 
 \begin{table}[H]
 \centering\small
-\caption{Độ trễ quyết định E2 theo tải đầu vào, trung vị của ba lần chạy}
+\caption{Độ trễ E2 theo tải đầu vào, trung vị của ba lần chạy. Fail open tính trên \num{6000}
+giao dịch thăm dò mỗi mức tải.}
 \label{tab:e2_latency}
-\begin{tabular}{@{}rrrrr@{}}
+\begin{tabular}{@{}rrrrrrr@{}}
 \toprule
-Tải đầu vào/s & p50 & p95 & p99 & Số lần theo kịp\\
+Tải/s & p50 & p95 & p99 & Gateway p99 & Fail open & Theo kịp\\
 \midrule
-\num{250} & \num{10}\,ms & \num{28}\,ms & \num{104}\,ms & 3/3\\
-\num{1000} & \num{9}\,ms & \num{37}\,ms & \num{137}\,ms & 3/3\\
-\num{1500} & \num{10}\,ms & \num{90}\,ms & \num{488}\,ms & 3/3\\
-\num{2000} & \num{17}\,ms & \num{518}\,ms & \num{688}\,ms & 3/3\\
-\num{2500} & \num{41}\,ms & \num{1589}\,ms & \num{2394}\,ms & 3/3\\
-\num{3000} & \num{298}\,ms & \num{780}\,ms & \num{995}\,ms & 2/3\\
+\num{250} & \num{10}\,ms & \num{28}\,ms & \num{104}\,ms & \num{91}\,ms & \num{11} & 3/3\\
+\num{500} & \num{10}\,ms & \num{34}\,ms & \num{98}\,ms & \num{116}\,ms & \num{30} & 3/3\\
+\num{1000} & \num{9}\,ms & \num{37}\,ms & \num{137}\,ms & \num{122}\,ms & \num{20} & 3/3\\
+\num{1500} & \num{10}\,ms & \num{90}\,ms & \num{488}\,ms & \num{503}\,ms & \num{194} & 3/3\\
+\num{2000} & \num{17}\,ms & \num{518}\,ms & \num{688}\,ms & \num{696}\,ms & \num{1434} & 3/3\\
+\num{2500} & \num{41}\,ms & \num{1589}\,ms & \num{2394}\,ms & \num{2401}\,ms & \num{1644} & 3/3\\
+\num{3000} & \num{298}\,ms & \num{780}\,ms & \num{995}\,ms & \num{1014}\,ms & \num{4169} & 2/3\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -143,11 +158,13 @@ gateway theo tải đầu vào.}
 \subsection{Phân tích}
 \begin{itemize}
   \item \textbf{Mục tiêu \num{200} ms đạt được đến khoảng \num{1000} giao dịch mỗi giây.} Ở mức
-  này, cả p95 và p99 đều nằm dưới ngưỡng.
-  \item \textbf{Điểm gãy nằm giữa \num{1500} và \num{2000} giao dịch mỗi giây.} Vì mỗi giao dịch
-  kèm một nhãn, \num{2000} giao dịch mỗi giây tương ứng khoảng \num{4000} thông điệp mỗi giây
-  cho toán tử phát hiện, vượt năng lực khoảng \num{3500} thông điệp mỗi giây của một
-  TaskManager.
+  này, trung vị của p95 và p99 đều nằm dưới ngưỡng; tuy vậy p99 dao động từ \num{106} ms đến
+  \num{1400} ms giữa các lần lặp, cho thấy đuôi độ trễ chưa ổn định.
+  \item \textbf{Điểm gãy nằm giữa \num{1500} và \num{2000} giao dịch mỗi giây}, tức khoảng
+  \num{50}--\num{60}\% năng lực duy trì đo ở E1 (\num{3000}--\num{3300} giao dịch mỗi giây với
+  cùng cấu hình). Đây là một quan sát thực nghiệm: hệ thống chưa quá tải, nhưng khi mức sử dụng
+  tăng, hàng đợi và các đợt chậm làm đuôi độ trễ tăng vọt. Mỗi giao dịch còn kèm một nhãn, nên
+  toán tử xử lý gấp đôi số thông điệp so với số giao dịch.
   \item \textbf{Đuôi độ trễ xuất hiện thành từng đợt.} Các giây chậm tập trung thành cụm, không
   theo chu kỳ checkpoint, và khác nhau giữa các lần chạy. Đây là lý do nhóm báo cáo trung vị
   thay vì trung bình.
@@ -156,7 +173,7 @@ gateway theo tải đầu vào.}
 \end{itemize}
 
 % ---------------------------------------------------------------------------
-\section{E3: Độ chính xác}
+\section{E3: Chất lượng phát hiện}
 \label{sec:e3}
 
 \subsection{Vấn đề}
@@ -195,12 +212,12 @@ một quyết định. Hình~\ref{fig:e3_luong} mô tả trình tự xử lý m�
     minimum height=0.8cm, fill=white, align=center},
   msg/.style={-Stealth, thick},
   ret/.style={-Stealth, thick, dashed},
-  lab/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center, yshift=2pt},
   act/.style={draw, fill=gray!15, minimum width=0.25cm}]
 \node[lane] (k)  at (0,0)    {Kafka\\\scriptsize\texttt{transactions.v1}};
-\node[lane] (r)  at (3.3,0)  {Luật\\\scriptsize(3 bộ phát hiện)};
+\node[lane] (r)  at (3.3,0)  {Luật phát hiện\\\scriptsize(3 luật)};
 \node[lane] (m)  at (6.6,0)  {Mô hình\\\scriptsize hồi quy logistic};
-\node[lane] (d)  at (9.9,0)  {\texttt{decide()}};
+\node[lane] (d)  at (9.9,0)  {\texttt{decide()}\\\scriptsize kết hợp};
 \node[lane] (o)  at (13.2,0) {Kafka\\\scriptsize\texttt{decisions.v1}};
 \foreach \n in {k,r,m,d,o} \draw[dashed, gray] (\n.south) -- ++(0,-7.6);
 \draw[msg] (0,-1.2) -- node[lab, above] {giao dịch} (3.3,-1.2);
@@ -286,7 +303,7 @@ cách gắn cờ kết hợp.}
 \subsection{Phân tích}
 \begin{itemize}
   \item \textbf{Mô hình đóng góp phần lớn khả năng phát hiện.} Riêng mô hình đã đạt recall
-  \num{35.62}\% với precision gần \num{30}\%; PR-AUC cao gấp khoảng \num{37} lần mức ngẫu nhiên.
+  \num{35.62}\% với precision gần \num{30}\%; PR-AUC (\num{0.216}) cao gấp khoảng \num{37} lần mức ngẫu nhiên (\num{0.0058}).
   \item \textbf{Các luật làm giảm mạnh precision.} Luật chỉ bổ sung \num{3.1} điểm phần trăm
   recall nhưng thêm khoảng \num{20200} dương tính giả, khiến precision của cách kết hợp giảm
   từ \num{30}\% xuống \num{10}\%.
@@ -296,6 +313,9 @@ cách gắn cờ kết hợp.}
   trong đó \num{52} là gian lận (\num{14}\%).
   \item \textbf{Mô hình còn yếu vì thiếu đặc trưng lịch sử.} Đặc trưng chỉ lấy từ từng giao
   dịch, chưa có thông tin theo thẻ như số tiền so với mức chi tiêu trung bình của chủ thẻ.
+  \item \textbf{Kết quả E3 là cận trên lạc quan.} Hai ngưỡng của \texttt{decide()} được chọn trên
+  chính tập fraudTrain dùng để đánh giá; tập fraudTest chưa được dùng. Kết quả trên dữ liệu chưa
+  thấy có thể thấp hơn.
   \item \textbf{Quyết định \texttt{decline} có độ tin cậy cao nhưng hiếm.} Precision đạt
   \num{56.45}\% nhưng chỉ bắt được \num{3.73}\% gian lận; phần lớn gian lận được phát hiện qua
   \texttt{review}.
@@ -306,7 +326,7 @@ cách gắn cờ kết hợp.}
 \label{sec:e4}
 
 \subsection{Vấn đề}
-Blacklist được thiết kế cho khoảng \textbf{một triệu thẻ}, nên cần một cấu trúc tra cứu nhỏ và
+Danh sách đen được thiết kế cho khoảng \textbf{một triệu thẻ}, nên cần một cấu trúc tra cứu nhỏ và
 nhanh. E4 kiểm tra hai điều: Bloom filter có đạt tỉ lệ dương tính giả thiết kế \num{1}\% hay
 không, và mỗi luật sinh ra bao nhiêu cảnh báo với độ chính xác ra sao.
 
@@ -316,7 +336,7 @@ không, và mỗi luật sinh ra bao nhiêu cảnh báo với độ chính xác 
   hiện và Bloom filter của job.
   \item Bloom filter có \num{9585058} bit và \num{7} hàm băm, tương ứng thiết kế cho một triệu
   phần tử với FPR \num{1}\% (Mục~\ref{sec:bloom}).
-  \item Blacklist gồm một nửa số thẻ gian lận (\num{381} trên \num{762} thẻ, chọn ngẫu nhiên với
+  \item Danh sách đen gồm một nửa số thẻ gian lận (\num{381} trên \num{762} thẻ, chọn ngẫu nhiên với
   hạt giống cố định).
   \item Hai lượt đo: chỉ với \num{381} thẻ này, và với thêm \num{999000} mã giả để đưa Bloom
   filter gần mức tải thiết kế. FPR được đo bằng một triệu truy vấn ngẫu nhiên.
@@ -345,8 +365,8 @@ Luật & Cảnh báo & Tỉ lệ giao dịch & Precision\\
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.85\textwidth]{fig_e4_rules_bloom.png}
-\caption[E4: cảnh báo theo luật và FPR Bloom filter]{Số cảnh báo theo luật và FPR của Bloom
-filter ở hai mức số phần tử.}
+\caption[E4: cảnh báo theo luật và FPR Bloom filter]{Tỉ lệ giao dịch bị cảnh báo theo từng luật
+(thang log, trái) và FPR của Bloom filter ở hai mức số phần tử (phải).}
 \label{fig:e4_rules_bloom}
 \end{figure}
 
@@ -354,15 +374,15 @@ filter ở hai mức số phần tử.}
 \begin{itemize}
   \item \textbf{Bloom filter hoạt động đúng như lý thuyết.} FPR đo được khớp với
   công thức~\eqref{eq:bloom_fpr}, với bộ nhớ chỉ khoảng \num{1.2} MB cho một triệu phần tử.
-  \item \textbf{Blacklist theo thẻ không có giá trị trên dữ liệu phát lại.} Phần lớn giao dịch
+  \item \textbf{Danh sách đen theo thẻ không có giá trị trên dữ liệu phát lại.} Phần lớn giao dịch
   của một thẻ gian lận là giao dịch hợp lệ, và Sparkov không có thời điểm chủ thẻ báo mất thẻ.
-  Vì vậy blacklist gắn cờ \num{38}\% số giao dịch với precision \num{0.77}\%, gần tỉ lệ gian
-  lận nền \num{0.58}\%. Trong thực tế, một thẻ chỉ bị đưa vào blacklist \emph{sau khi} được báo
+  Vì vậy danh sách đen gắn cờ \num{38}\% số giao dịch với precision \num{0.77}\%, gần tỉ lệ gian
+  lận nền \num{0.58}\%. Trong thực tế, một thẻ chỉ bị đưa vào danh sách đen \emph{sau khi} được báo
   cáo.
   \item \textbf{Velocity là luật hữu ích nhất} với precision \num{21.3}\%, gấp khoảng \num{37}
   lần tỉ lệ nền, dù chỉ bao phủ một phần nhỏ gian lận.
-  \item Từ các kết quả trên, hệ thống chỉ cho blacklist \emph{chuyển kiểm tra} thay vì từ chối,
-  và tắt blacklist trong E1--E3.
+  \item Từ các kết quả trên, hệ thống chỉ cho danh sách đen \emph{chuyển kiểm tra} thay vì từ chối,
+  và tắt danh sách đen trong E1--E3.
 \end{itemize}
 
 % ---------------------------------------------------------------------------
@@ -372,7 +392,10 @@ Khi diễn giải các kết quả trên, cần lưu ý các giới hạn sau:
 \begin{itemize}
   \item \textbf{Phần cứng:} mọi phép đo chạy trên một máy, bị giới hạn bởi CPU và bộ nhớ của máy
   ảo Docker; generator cạnh tranh CPU với hệ thống ở tải cao.
-  \item \textbf{Số lần lặp:} mỗi cấu hình E1 chỉ chạy một lần, nên chưa có độ biến thiên.
+  \item \textbf{Số lần lặp:} mỗi cấu hình mở rộng của E1 và lượt E3 chỉ chạy một lần, nên chưa có
+  độ biến thiên.
+  \item \textbf{Chọn ngưỡng:} ngưỡng quyết định được chọn trên cùng tập dữ liệu dùng để đánh giá
+  E3, nên kết quả E3 có thể lạc quan hơn trên dữ liệu mới.
   \item \textbf{Dữ liệu:} Sparkov là dữ liệu tổng hợp; tọa độ cửa hàng không phản ánh di chuyển
   thật và dữ liệu không có thời điểm báo mất thẻ.
   \item \textbf{Mô hình:} chỉ dùng đặc trưng của từng giao dịch, và trọng số nằm ngoài

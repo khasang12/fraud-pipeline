@@ -31,6 +31,10 @@ cửa sổ $[0, 5)$ đóng; sự kiện \num{3} s đến sau đó bị xem là �
 \label{fig:watermark}
 \end{figure}
 
+Hệ thống của đề tài không dùng cửa sổ thời gian nên không cần watermark
+(Mục~\ref{sec:lua_chon}). Tuy vậy, khái niệm event time vẫn là trung tâm, vì nhãn trễ và các luật
+phát hiện đều tính theo event time của giao dịch.
+
 Với \textbf{trạng thái theo khóa} (keyed state), bộ xử lý chia luồng theo khóa, chẳng hạn mã thẻ,
 rồi giữ trạng thái của từng khóa cạnh toán tử. Một giao dịch mới có thể tra lịch sử của
 chính thẻ đó mà không cần gọi cơ sở dữ liệu ngoài. Trạng thái này phải có thời hạn lưu trữ
@@ -73,8 +77,8 @@ Với $n$ phần tử đã thêm, xác suất dương tính giả xấp xỉ
   \label{eq:bloom_size}
 \end{equation}
 Với $n=\num{1000000}$ và $p=1\%$, kết quả là khoảng \num{9585058} bit, tương đương
-\num{1.2} MB, và $k_{\mathrm{opt}}\approx\num{6.64}$, nên chọn 7 hàm băm. Đây là cấu
-hình mục tiêu của blacklist trong dự án; E4 đo FPR \num{0.994}\% ở \num{999381} phần tử.
+\num{1.2} MB, và $k_{\mathrm{opt}}\approx\num{6.64}$, nên chọn 7 hàm băm. Đây cũng là cấu hình danh
+sách đen của hệ thống (Mục~\ref{sec:detectors}).
 
 \section{Hồi quy logistic trực tuyến với SGD}
 \label{sec:logreg}
@@ -91,26 +95,16 @@ $L_2$:
   \qquad b \leftarrow b-\eta_b(\hat y-y).
   \label{eq:sgd}
 \end{equation}
-Trong hiện thực của dự án, các đặc trưng số được chuẩn hóa bằng thống kê chạy Welford,
-đặc trưng chuỗi được one-hot, và mô hình học bằng một bước stochastic gradient descent
-(SGD) cho mỗi nhãn. Hệ số chặn bắt đầu ở $-4$ để phản ánh tỷ lệ gian lận thấp. Mô hình
-chỉ dùng thư viện chuẩn của Python. Thư viện River bị loại vì nó nạp một phần mở rộng
-SciPy viết bằng pybind11, vốn gây deadlock khi PyFlink chạy ở chế độ thread.
+Mỗi nhãn chỉ được dùng cho đúng một bước cập nhật, nên chi phí học không phụ thuộc vào kích
+thước dữ liệu đã thấy. Các đặc trưng và siêu tham số cụ thể được trình bày ở
+Mục~\ref{sec:mo_hinh}.
 
 \section{Học với nhãn trễ}
 \label{sec:nhan_tre}
 Mô hình phải chấm điểm giao dịch \textbf{trước khi biết} giao dịch đó có gian lận hay không. Bộ sinh
-dữ liệu phát nhãn trễ \num{7} ngày theo event time. Khi giao dịch đến, mô hình lưu đặc trưng theo
-\texttt{transaction\_id} trong bộ đệm FIFO tối đa \num{50000} phần tử; khi nhãn đến, nó lấy đặc
-trưng tương ứng và cập nhật trọng số. Bộ đệm bị giới hạn để kiểm soát bộ nhớ, nên bản ghi
-cũ nhất sẽ bị bỏ nếu nhãn chưa đến trước khi bộ đệm đầy.
-
-Mô hình hiện là biến toàn cục trong tiến trình Python của TaskManager, không thuộc trạng
-thái do Flink quản lý. Vì vậy, \emph{khởi động lại TaskManager làm mất trọng số và bộ đệm
-đang có};
-E3 không gặp lần khởi động lại nào. Khi đánh giá E3, tuần đầu tiên chưa nhận nhãn vẫn được
-tính vào kết quả, khiến điểm PR-AUC thấp hơn lượt tinh chỉnh offline chỉ chấm phần sau thời
-gian khởi động.
+dữ liệu phát nhãn trễ \num{7} ngày theo event time. Vì vậy, khi giao dịch đến, mô hình phải lưu lại đặc trưng của nó; khi nhãn đến sau đó, mô hình
+lấy lại đặc trưng tương ứng và cập nhật trọng số. Bộ đệm này cần được giới hạn để kiểm soát bộ
+nhớ, chấp nhận bỏ qua những giao dịch có nhãn đến quá muộn.
 
 \section{Các độ đo đánh giá}
 \label{sec:do_do}

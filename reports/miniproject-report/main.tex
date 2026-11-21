@@ -99,7 +99,6 @@
 \def\blx@maxline{77}
 \makeatother
 
-\AtBeginDocument{\addtocontents{toc}{\protect\thispagestyle{empty}}}
 \AtBeginDocument{%
   \renewcommand\lstlistlistingname{Danh sách lệnh}
   \renewcommand\lstlistingname{Mã lệnh}
@@ -208,8 +207,7 @@
 \DeclareNameAlias{sortname}{family-given}
 \DeclareNameAlias{default}{family-given}
 
-\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
-\printbibliography[title={Tài liệu tham khảo}]
+\printbibliography[heading=bibintoc, title={Tài liệu tham khảo}]
 
 \input{sections/phu_luc}
 \end{document}

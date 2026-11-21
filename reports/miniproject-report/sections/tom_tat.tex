@@ -1,5 +1,4 @@
 \chapter*{Tóm tắt}
-\thispagestyle{empty}
 \addcontentsline{toc}{chapter}{Tóm tắt}
 
 Khi một thẻ thanh toán bị đánh cắp, ngân hàng cần phát hiện và chặn giao dịch gian lận
@@ -9,8 +8,8 @@ cáo này nghiên cứu khả năng đáp ứng yêu cầu đó bằng \textbf{x
 thông qua một nguyên mẫu hệ thống phát hiện gian lận được thiết kế để vận hành trên phần
 cứng hạn chế.
 
-Nhóm xây dựng hệ thống theo \textbf{kiến trúc Kappa}: mọi giao dịch đi qua một nhật ký sự
-kiện dùng chung và được một chương trình xử lý luồng duy nhất đánh giá. Quyết định cho mỗi
+Nhóm xây dựng hệ thống theo \textbf{kiến trúc Kappa}: mọi giao dịch đi qua một log sự kiện
+dùng chung và được một job xử lý luồng duy nhất đánh giá. Quyết định cho mỗi
 giao dịch được đưa ra bằng cách kết hợp các luật phát hiện với một mô hình học máy có khả
 năng học dần từ các nhãn gian lận, vốn chỉ được biết sau nhiều ngày. Cùng nguồn dữ liệu đó
 cũng phục vụ việc phân tích và giám sát hệ thống theo thời gian thực.
@@ -23,7 +22,7 @@ phát hiện, mô hình học máy tốt hơn rõ rệt so với đoán ngẫu n
 khả năng phát hiện gian lận, trong khi một số luật tỏ ra kém hiệu quả trên dữ liệu tổng hợp.
 Các kết quả này cho thấy kiến trúc Kappa phù hợp với bài toán phát hiện gian lận thời gian
 thực, đồng thời chỉ ra rằng giới hạn hiệu năng chủ yếu nằm ở môi trường thực thi Python của
-chương trình xử lý luồng.
+job xử lý luồng.
 
 \vspace{0.5em}
 \noindent\textbf{Từ khóa:} phát hiện gian lận, xử lý luồng, kiến trúc Kappa, Apache Flink,
