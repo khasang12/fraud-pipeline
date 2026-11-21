@@ -2,13 +2,23 @@
 \thispagestyle{empty}
 \addcontentsline{toc}{chapter}{Tóm tắt}
 
-\dy{Viết sau cùng, khi các chương khác đã xong. Khoảng một trang, ba đoạn.}
+Phát hiện gian lận thẻ phải quyết định cho từng giao dịch trước khi giao dịch được chấp
+nhận, tức trong khoảng \num{200} ms. Xử lý theo lô phát hiện gian lận quá muộn. Báo cáo này
+trình bày một nguyên mẫu xử lý luồng chạy trên một máy laptop.
 
-\dy{Bài toán: gian lận thẻ cần quyết định cho từng giao dịch trong vòng 200 ms.}
+Hệ thống theo kiến trúc Kappa. Kafka là log chung cho giao dịch, nhãn, quyết định và cảnh
+báo. Một job PyFlink, khóa theo thẻ, kết hợp ba luật (velocity, impossible travel,
+blacklist bằng Bloom filter) với một mô hình hồi quy logistic học trực tuyến từ nhãn đến
+trễ \num{7} ngày. ClickHouse nạp mọi topic trực tiếp từ Kafka; Grafana hiển thị dashboard
+sinh từ mã. Toàn bộ chạy bằng Docker Compose trong \num{8} GB bộ nhớ.
 
-\dy{Hướng tiếp cận: kiến trúc Kappa với Kafka làm log chung, PyFlink theo khóa thẻ (luật + mô hình học trực tuyến), ClickHouse và Grafana cho phân tích.}
-
-\dy{Kết quả chính: thông lượng (E1), độ trễ p95 (E2), PR-AUC và ROC-AUC (E3), luật và Bloom filter (E4). Số liệu lấy từ docs/experiments.md.}
+Thực nghiệm dùng toàn bộ tập Sparkov \texttt{fraudTrain.csv} (\num{1296675} giao dịch).
+E1: mỗi TaskManager xử lý khoảng \num{3200} quyết định/s; ba TaskManager đạt ít nhất
+\num{7200}/s, chưa đạt mục tiêu \num{10000}/s trên một máy. E2: mục tiêu \num{200} ms giữ
+được đến \num{1000} sự kiện/s, với p95 \num{37} ms. E3: mô hình đạt PR-AUC \num{0.216} và
+ROC-AUC \num{0.825}. E4: Bloom filter gần \num{1} triệu mục có tỉ lệ dương tính giả
+\num{0.994}\%, đúng thiết kế \num{1}\%. Mọi kết quả tái lập được bằng lệnh \texttt{make}.
 
 \vspace{0.5em}
-\noindent\textbf{Từ khóa:} \dy{phát hiện gian lận, xử lý luồng, kiến trúc Kappa, Apache Flink, Kafka, học trực tuyến.}
+\noindent\textbf{Từ khóa:} phát hiện gian lận, xử lý luồng, kiến trúc Kappa, Apache Flink,
+Apache Kafka, học trực tuyến.
