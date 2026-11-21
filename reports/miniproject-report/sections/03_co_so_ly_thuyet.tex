@@ -1,14 +1,50 @@
 \chapter{Cơ sở lý thuyết}
 \label{chap:co_so}
 
+% Figures reused from the seminar deck. Beamer overlay keys become no-ops here, so each
+% figure shows its final, fully built state.
+\colorlet{structure.fg}{blue!60!black}
+\tikzset{
+  box/.style={draw, rounded corners=2pt, minimum height=7mm, minimum width=18mm,
+    align=center, font=\small},
+  flow/.style={-{Stealth[length=2mm]}, thick},
+  visible on/.style={},
+  alt/.code args={<#1>#2#3}{\pgfkeysalso{#3}},
+  ok/.style={green!50!black},
+  bad/.style={red!75!black},
+}
+
 \section{Thời gian sự kiện, trạng thái theo khóa và checkpoint}
 \label{sec:flink_khai_niem}
 Trong xử lý luồng, \textbf{thời gian sự kiện} (event time) là lúc sự việc xảy ra,
 còn \textbf{thời gian xử lý} (processing time) là lúc hệ thống nhận và xử lý sự kiện.
-Hai mốc này có thể lệch nhau do thiết bị ngoại tuyến, mạng hoặc hàng đợi. Hệ thống dùng
+Hai mốc này có thể lệch nhau do thiết bị ngoại tuyến, mạng hoặc hàng đợi. Hình~\ref{fig:time_skew} minh họa độ lệch này. Hệ thống dùng
 \textbf{watermark} để ước lượng mức thời gian sự kiện đã nhận đủ dữ liệu; watermark giúp đóng cửa sổ
 thời gian nhưng \emph{không bảo đảm tuyệt đối} rằng sẽ không còn dữ liệu đến muộn
 \cite{akidau2015dataflow}.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.45\textwidth}{!}{\input{../seminar-slides/figures/time-skew}}
+\vspace{4mm}
+\caption[Thời gian sự kiện và thời gian xử lý]{Thời gian sự kiện (trục ngang) và thời gian
+xử lý (trục dọc). Đường chéo là trường hợp lý tưởng; khoảng cách thẳng đứng đến đường thực tế
+là độ lệch (skew). Một thiết bị ngoại tuyến có thể gửi sự kiện trễ hàng giờ.}
+\label{fig:time_skew}
+\end{figure}
+
+Hình~\ref{fig:watermark} minh họa cách watermark tiến lên và đóng một cửa sổ thời gian,
+cùng với trường hợp một sự kiện đến muộn hơn watermark.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.9\textwidth}{!}{\input{../seminar-slides/figures/watermark}}
+\vspace{2mm}
+\caption[Watermark và sự kiện đến muộn]{Watermark với độ lệch thứ tự tối đa \num{5} giây:
+watermark bằng event time lớn nhất đã thấy trừ \num{5} giây. Khi watermark vượt \num{5} s,
+cửa sổ $[0, 5)$ đóng; sự kiện \num{3} s đến sau đó bị xem là đến muộn.}
+\label{fig:watermark}
+\end{figure}
 
 Với \textbf{trạng thái theo khóa} (keyed state), bộ xử lý chia luồng theo khóa, chẳng hạn mã thẻ,
 rồi giữ trạng thái của từng khóa cạnh toán tử. Một giao dịch mới có thể tra lịch sử của
@@ -25,6 +61,21 @@ phần tử, cấu trúc đặt $k$ bit tương ứng thành 1. Khi tra cứu, c
 phần tử chắc chắn chưa được thêm; nếu tất cả bit đều bằng 1 thì phần tử có thể đã được
 thêm. Va chạm có thể gây dương tính giả, nhưng cấu trúc chuẩn \textbf{không có âm tính giả}
 \cite{bloom1970space}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.9cm, y=0.9cm]
+  \foreach \i in {0,1,4,6,7} \node[draw, minimum size=8mm, fill=blue!18] at (\i,0) {1};
+  \foreach \i in {2,3,5} \node[draw, minimum size=8mm, fill=white] at (\i,0) {0};
+  \foreach \i in {0,...,7} \node[font=\scriptsize] at (\i,-0.75) {\i};
+  \node[font=\small, anchor=east] at (-0.7,0) {mảng bit};
+\end{tikzpicture}
+\vspace{2mm}
+\caption[Ví dụ Bloom filter với \num{8} bit]{Bloom filter \num{8} bit với ba hàm băm. Thêm A
+đặt các bit $\{1,4,6\}$, thêm B đặt $\{0,4,7\}$. Truy vấn C kiểm tra $\{1,4,7\}$: cả ba bit
+đều bằng 1 dù C chưa từng được thêm, đây là một \emph{dương tính giả}.}
+\label{fig:bloom_vi_du}
+\end{figure}
 
 Với $n$ phần tử đã thêm, xác suất dương tính giả xấp xỉ
 \begin{equation}
@@ -79,11 +130,23 @@ gian khởi động.
 
 \section{Các độ đo đánh giá}
 \label{sec:do_do}
-\textbf{Độ chính xác dương} (precision) là tỷ lệ cảnh báo đúng trong các giao dịch bị gắn
-cờ; \textbf{độ bao phủ} (recall) là tỷ lệ gian lận được phát hiện. F1 là trung bình điều
-hòa của precision và recall. ROC-AUC đo khả năng xếp hạng hai lớp qua các ngưỡng, còn
-PR-AUC là diện tích dưới đường precision--recall. Với dữ liệu fraudTrain chỉ có
-\num{0.58}\% giao dịch gian lận, mô hình luôn dự đoán ``không gian lận'' vẫn đạt độ chính
-xác tổng thể xấp xỉ \num{99.42}\%; do đó \textbf{accuracy che khuất hiệu quả trên lớp hiếm}. PR-AUC thể hiện rõ hơn
-sự đánh đổi giữa precision và recall trong trường hợp mất cân bằng này
+Báo cáo dùng các độ đo sau để đánh giá chất lượng phát hiện, trong đó lớp dương là giao dịch
+gian lận:
+\begin{itemize}
+  \item \textbf{Độ chính xác dương} (precision): tỉ lệ giao dịch thực sự gian lận trong số các
+  giao dịch bị gắn cờ. Precision thấp nghĩa là nhiều khách hàng hợp lệ bị làm phiền.
+  \item \textbf{Độ bao phủ} (recall): tỉ lệ giao dịch gian lận được phát hiện. Recall thấp
+  nghĩa là nhiều gian lận lọt qua.
+  \item \textbf{F1}: trung bình điều hòa của precision và recall, dùng khi cần một con số cân
+  bằng cả hai.
+  \item \textbf{Tỉ lệ dương tính giả} (FPR): tỉ lệ giao dịch hợp lệ bị gắn cờ nhầm.
+  \item \textbf{ROC-AUC}: khả năng mô hình xếp giao dịch gian lận cao hơn giao dịch hợp lệ, xét
+  trên mọi ngưỡng.
+  \item \textbf{PR-AUC}: diện tích dưới đường precision--recall. Với một bộ phân loại ngẫu
+  nhiên, PR-AUC bằng tỉ lệ lớp dương.
+\end{itemize}
+Với dữ liệu fraudTrain chỉ có \num{0.58}\% giao dịch gian lận, một mô hình luôn dự đoán
+``không gian lận'' vẫn đạt độ chính xác tổng thể (accuracy) khoảng \num{99.42}\%. Do đó
+\textbf{accuracy che khuất hiệu quả trên lớp hiếm}, và báo cáo ưu tiên PR-AUC, vì độ đo này thể
+hiện rõ hơn sự đánh đổi giữa precision và recall khi dữ liệu mất cân bằng
 \cite{saito2015precisionrecall}.

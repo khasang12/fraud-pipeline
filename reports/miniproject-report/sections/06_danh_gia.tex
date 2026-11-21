@@ -165,20 +165,77 @@ khi nhãn chỉ đến sau \num{7} ngày, và tách riêng đóng góp của cá
 thành phần nào thực sự có ích.
 
 \subsection{Cách thiết lập}
+\textbf{Luồng ra quyết định.} Để hiểu các cách đánh giá bên dưới, cần nắm cách hệ thống tạo ra
+một quyết định. Hình~\ref{fig:e3_luong} mô tả trình tự xử lý một giao dịch trong job Flink:
+\begin{enumerate}
+  \item Ba \textbf{luật} (velocity, di chuyển bất khả thi, blacklist) xét giao dịch dựa trên
+  trạng thái của thẻ và sinh ra không, một hoặc nhiều \emph{cảnh báo}.
+  \item \textbf{Mô hình} tính \emph{điểm rủi ro} trong khoảng $[0, 1]$ và lưu đặc trưng của
+  giao dịch vào bộ đệm để học khi nhãn đến.
+  \item Hàm \texttt{decide()} kết hợp cảnh báo và điểm thành một quyết định: \texttt{decline}
+  nếu điểm $\ge \num{0.65}$; nếu không, \texttt{review} khi có ít nhất một cảnh báo hoặc điểm
+  $\ge \num{0.10}$; còn lại là \texttt{approve}. Quyết định ghi kèm điểm và danh sách lý do
+  (tên các luật đã kích hoạt).
+  \item Bảy ngày sau theo event time, nhãn của giao dịch đến và mô hình cập nhật trọng số.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  lane/.style={draw, rounded corners=2pt, font=\small, minimum width=2.5cm,
+    minimum height=0.8cm, fill=white, align=center},
+  msg/.style={-Stealth, thick},
+  ret/.style={-Stealth, thick, dashed},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center},
+  act/.style={draw, fill=gray!15, minimum width=0.25cm}]
+\node[lane] (k)  at (0,0)    {Kafka\\\scriptsize\texttt{transactions.v1}};
+\node[lane] (r)  at (3.3,0)  {Luật\\\scriptsize(3 bộ phát hiện)};
+\node[lane] (m)  at (6.6,0)  {Mô hình\\\scriptsize hồi quy logistic};
+\node[lane] (d)  at (9.9,0)  {\texttt{decide()}};
+\node[lane] (o)  at (13.2,0) {Kafka\\\scriptsize\texttt{decisions.v1}};
+\foreach \n in {k,r,m,d,o} \draw[dashed, gray] (\n.south) -- ++(0,-7.6);
+\draw[msg] (0,-1.2) -- node[lab, above] {giao dịch} (3.3,-1.2);
+\draw[ret] (3.3,-1.9) -- node[lab, above] {cảnh báo (0..n)} (9.9,-1.9);
+\draw[msg] (0,-2.7) -- node[lab, above, pos=0.25] {giao dịch} (6.6,-2.7);
+\draw[ret] (6.6,-3.4) -- node[lab, above] {điểm rủi ro} (9.9,-3.4);
+\node[draw, rounded corners=2pt, fill=yellow!12, font=\scriptsize, align=left, anchor=west]
+  at (7.3,-4.6) {điểm $\ge \num{0.65}$: \texttt{decline}\\
+  cảnh báo hoặc điểm $\ge \num{0.10}$: \texttt{review}\\
+  còn lại: \texttt{approve}};
+\draw[msg] (9.9,-6.3) -- node[lab, above] {quyết định\\điểm, lý do} (13.2,-6.3);
+\draw[msg, orange!80!black] (0,-7.0) -- node[lab, above, pos=0.6]
+  {nhãn, $+7$ ngày (\texttt{labels.v1})} (6.6,-7.0);
+\node[font=\scriptsize, orange!80!black, anchor=west] at (6.75,-7.35) {cập nhật trọng số};
+\end{tikzpicture}
+\vspace{3mm}
+\caption[E3: trình tự ra quyết định cho một giao dịch]{Trình tự ra quyết định cho một giao dịch
+trong job Flink. Luật và mô hình chạy độc lập; \texttt{decide()} kết hợp kết quả của cả hai.}
+\label{fig:e3_luong}
+\end{figure}
+
+\textbf{Bốn cách đánh giá.} Từ cùng một tập quyết định, E3 tính chỉ số theo bốn cách gắn cờ để
+tách riêng đóng góp của từng thành phần:
+\begin{itemize}
+  \item \textbf{Chỉ luật:} giao dịch bị gắn cờ nếu \emph{có ít nhất một cảnh báo luật}, bỏ qua
+  điểm mô hình. Cách này cho biết luật tự nó phát hiện được bao nhiêu.
+  \item \textbf{Chỉ mô hình:} giao dịch bị gắn cờ nếu \emph{điểm $\ge \num{0.10}$}, bỏ qua cảnh
+  báo luật. Cách này cho biết mô hình tự nó phát hiện được bao nhiêu.
+  \item \textbf{Kết hợp:} giao dịch bị gắn cờ nếu quyết định là \texttt{review} hoặc
+  \texttt{decline}, tức đúng như hệ thống vận hành.
+  \item \textbf{Chỉ \texttt{decline}:} chỉ tính các giao dịch bị từ chối, tức điểm
+  $\ge \num{0.65}$.
+\end{itemize}
+
+\textbf{Điều kiện chạy.}
 \begin{itemize}
   \item Phát lại toàn bộ tập dữ liệu một lần ở mức \num{2500} giao dịch mỗi giây, nhãn đến trễ
   \num{7} ngày theo event time. Tuần đầu tiên, khi mô hình chưa nhận nhãn nào, vẫn được tính
   vào kết quả.
-  \item Ngưỡng quyết định: chuyển kiểm tra (\texttt{review}) khi điểm mô hình
-  $\ge \num{0.10}$, từ chối (\texttt{decline}) khi điểm $\ge \num{0.65}$; mọi cảnh báo luật
-  đều chuyển kiểm tra.
-  \item Một giao dịch được xem là \emph{bị gắn cờ} nếu quyết định là \texttt{review} hoặc
-  \texttt{decline}. Quyết định được nối với nhãn trong ClickHouse.
-  \item So sánh bốn cách gắn cờ: chỉ luật, chỉ mô hình, kết hợp (như hệ thống thực hiện), và
-  chỉ tính \texttt{decline}.
+  \item Quyết định được nối với nhãn trong ClickHouse; các giao dịch thăm dò và giao dịch minh
+  họa bị loại.
+  \item Lượt chạy hợp lệ: mỗi giao dịch có đúng một quyết định, không có bản ghi lỗi và
+  TaskManager không khởi động lại.
 \end{itemize}
-Lượt chạy hợp lệ: mỗi giao dịch có đúng một quyết định, không có bản ghi lỗi và TaskManager
-không khởi động lại.
 
 \subsection{Kết quả}
 Mô hình đạt \textbf{PR-AUC \num{0.216}} và \textbf{ROC-AUC \num{0.825}}. Để so sánh, một bộ
