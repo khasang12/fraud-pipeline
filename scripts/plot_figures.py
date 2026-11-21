@@ -6,6 +6,9 @@ Generates:
   - fig_e3_confusion_matrix.png: Visual confusion matrix (Flagged vs Actual)
   - fig_e3_ablation.png: precision / recall / F1 for rules only, model only, combined
   - fig_e4_rules_bloom.png: alerts per rule, and Bloom filter FPR against filter size
+
+With --lang vi every label is translated (for the Vietnamese report) and fonts are larger,
+since the report shrinks each figure to the text width.
 """
 
 from __future__ import annotations
@@ -14,9 +17,11 @@ import argparse
 import csv
 import json
 import logging
+import re
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+from matplotlib.text import Text
 
 log = logging.getLogger("plot_figures")
 
@@ -35,6 +40,68 @@ plt.rcParams.update(
         "grid.linestyle": "--",
     }
 )
+
+
+# Vietnamese labels for the report. Exact strings first, then patterns for formatted ones.
+VI_EXACT = {
+    "Target rate (events/s)": "Tải mục tiêu (giao dịch/s)",
+    "Processed (decisions/s)": "Đã xử lý (quyết định/s)",
+    "Throughput": "Thông lượng",
+    "Decision p95 (ms, log scale)": "p95 độ trễ quyết định (ms, thang log)",
+    "Decision latency": "Độ trễ quyết định",
+    "keeps up (processed = target)": "theo kịp (xử lý = mục tiêu)",
+    "E1: Scaling with TaskManagers (one run each)": "E1: thông lượng theo số TaskManager",
+    "Input rate (events/s)": "Tải đầu vào (giao dịch/s)",
+    "Decision latency (ms, log scale)": "Độ trễ quyết định (ms, thang log)",
+    "p99 range": "khoảng p99",
+    "Gateway fail-open": "Tỉ lệ fail open tại gateway",
+    "E2: Latency against the 200 ms target (1 TaskManager)": "E2: độ trễ so với mục tiêu 200 ms",
+    "Approved": "Chấp nhận",
+    "Flagged (Review/Decline)": "Gắn cờ (review/decline)",
+    "Legitimate": "Hợp lệ",
+    "Fraud": "Gian lận",
+    "Pipeline Decision": "Quyết định của hệ thống",
+    "Ground Truth Label": "Nhãn thật",
+    "E3: Confusion Matrix (Flagged vs Ground Truth)": "E3: ma trận nhầm lẫn",
+    "Rules only": "Chỉ luật",
+    "Model only": "Chỉ mô hình",
+    "Combined": "Kết hợp",
+    "Score": "Giá trị",
+    "E3: Rules vs Model vs Combined (flagged = review or decline)": "E3: luật, mô hình và kết hợp",
+    "Rows alerted (%, log scale)": "Giao dịch bị cảnh báo (%, thang log)",
+    "Bloom filter entries": "Số phần tử",
+    "False-positive rate (%)": "Tỉ lệ dương tính giả (%)",
+    "Bloom filter FPR (unlisted card probes)": "FPR của Bloom filter",
+    "1% design target": "mục tiêu thiết kế 1%",
+    "E4: Rules and Bloom filter": "E4: luật và Bloom filter",
+}
+VI_PATTERNS = [
+    (re.compile(r"^(\d+) TaskManagers?$"), r"\1 TaskManager"),
+    (re.compile(r"^(\d+) ms target$"), r"mục tiêu \1 ms"),
+    (re.compile(r"^Decision latency, median of (\d+) repeats$"), r"Độ trễ quyết định, trung vị \1 lần"),
+    (re.compile(r"^Gateway probes failed open \(%, > (\d+) ms\)$"), r"Thăm dò bị fail open (%, > \1 ms)"),
+    (re.compile(r"^Alerts per rule \((.*) rows\)$"), r"Cảnh báo theo luật (\1 giao dịch)"),
+]
+LANG = "en"
+
+
+def translate(text: str) -> str:
+    if text in VI_EXACT:
+        return VI_EXACT[text]
+    for pattern, repl in VI_PATTERNS:
+        if pattern.match(text):
+            return pattern.sub(repl, text)
+    return text
+
+
+def save(out_path: Path) -> None:
+    """Save the current figure, translating every text artist first when LANG is vi."""
+    fig = plt.gcf()
+    if LANG == "vi":
+        for artist in fig.findobj(Text):
+            if isinstance(artist, Text):
+                artist.set_text(translate(artist.get_text()))
+    fig.savefig(out_path, dpi=300)
 
 
 def processed_rate(step: dict[str, str]) -> float:
@@ -83,7 +150,7 @@ def plot_e1_scaling(run_dirs: list[Path], out_path: Path) -> None:
 
     fig.suptitle("E1: Scaling with TaskManagers (one run each)")
     plt.tight_layout()
-    plt.savefig(out_path, dpi=300)
+    save(out_path)
     plt.close()
     log.info("Saved E1 scaling figure to %s", out_path)
 
@@ -117,7 +184,7 @@ def plot_e2_latency(summary_json: Path, out_path: Path) -> None:
 
     fig.suptitle("E2: Latency against the 200 ms target (1 TaskManager)")
     plt.tight_layout()
-    plt.savefig(out_path, dpi=300)
+    save(out_path)
     plt.close()
     log.info("Saved E2 latency figure to %s", out_path)
 
@@ -157,7 +224,7 @@ def plot_e3_confusion_matrix(summary_json: Path, out_path: Path) -> None:
     ax.set_ylabel("Ground Truth Label", labelpad=10)
     ax.set_title("E3: Confusion Matrix (Flagged vs Ground Truth)", pad=15)
     plt.tight_layout()
-    plt.savefig(out_path, dpi=300)
+    save(out_path)
     plt.close()
     log.info("Saved E3 confusion matrix to %s", out_path)
 
@@ -190,7 +257,7 @@ def plot_e3_ablation(summary_json: Path, out_path: Path) -> None:
     ax.set_title("E3: Rules vs Model vs Combined (flagged = review or decline)")
     ax.legend()
     plt.tight_layout()
-    plt.savefig(out_path, dpi=300)
+    save(out_path)
     plt.close()
     log.info("Saved E3 ablation to %s", out_path)
 
@@ -220,7 +287,7 @@ def plot_e4_rules_bloom(summary_json: Path, out_path: Path) -> None:
 
     fig.suptitle("E4: Rules and Bloom filter")
     plt.tight_layout()
-    plt.savefig(out_path, dpi=300)
+    save(out_path)
     plt.close()
     log.info("Saved E4 figure to %s", out_path)
 
@@ -235,7 +302,23 @@ def main() -> None:
     parser.add_argument("--e3-summary", default="", help="Path to e3_metrics.json")
     parser.add_argument("--e4-summary", default="", help="Path to e4_summary.json (harness/e4_offline.py)")
     parser.add_argument("--out-dir", default="docs/figures", help="Output directory for generated plots")
+    parser.add_argument("--lang", choices=["en", "vi"], default="en", help="Label language")
     args = parser.parse_args()
+
+    global LANG
+    LANG = args.lang
+    if LANG == "vi":
+        plt.rcParams.update(
+            {
+                "font.size": 14,
+                "axes.labelsize": 15,
+                "axes.titlesize": 16,
+                "xtick.labelsize": 13,
+                "ytick.labelsize": 13,
+                "legend.fontsize": 13,
+                "figure.titlesize": 17,
+            }
+        )
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
