@@ -10,11 +10,11 @@ Nhóm đã xây dựng một hệ thống phát hiện gian lận theo kiến tr
   \num{1000} giao dịch mỗi giây, thấp hơn nhiều so với ngưỡng \num{200} ms. Ngưỡng này bị vượt
   khi tải lên khoảng \num{1500}--\num{2000} giao dịch mỗi giây.
   \item \textbf{Thông lượng --- chưa đạt.} Ba TaskManager đạt ít nhất \num{7200} quyết định mỗi
-  giây, thấp hơn mục tiêu \num{10000}, và ở mức này độ trễ đã lên đến vài giây.
+  giây, thấp hơn mục tiêu \num{10000}, và ở mức này độ trễ đã lên đến vài giây. Một phần nguyên nhân
+  là generator chạy chung máy nên không phát đủ tải mục tiêu.
   \item \textbf{Chất lượng phát hiện --- mô hình tốt hơn rõ rệt mức ngẫu nhiên, luật còn yếu.} Mô
   hình đạt PR-AUC \num{0.216}, cao gấp khoảng \num{37} lần mức ngẫu nhiên (\num{0.0058}), và
-  ROC-AUC \num{0.825}; tuy nhiên khi kết hợp với luật, precision chỉ còn \num{9.90}\%. Kết quả này
-  là cận trên lạc quan, vì ngưỡng được chọn trên chính tập dữ liệu đánh giá.
+  ROC-AUC \num{0.825}; tuy nhiên khi kết hợp với luật, precision chỉ còn \num{9.90}\%.
   \item \textbf{Bloom filter --- đạt.} FPR \num{0.994}\% với gần một triệu phần tử, khớp thiết
   kế \num{1}\%.
 \end{itemize}

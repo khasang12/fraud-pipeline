@@ -19,8 +19,8 @@ Mọi thực nghiệm dùng chung các điều kiện sau:
   chỉ ảnh hưởng đến độ trễ chứ không ảnh hưởng đến các quyết định được chấm điểm.
   \item \textbf{Danh sách đen:} tắt trong E1--E3, vì một thẻ nằm trong danh sách sẽ bị gắn cờ ở
   mọi giao dịch; E4 đánh giá Bloom filter riêng ở chế độ offline.
-  \item \textbf{Tái lập:} mỗi lượt chạy bắt đầu từ một \emph{stack} mới, tức toàn bộ dịch vụ được
-  dựng lại với dữ liệu trống; lệnh cụ thể nằm ở
+  \item \textbf{Tái lập:} mỗi lượt chạy bắt đầu từ một stack mới với dữ liệu trống; lệnh cụ thể
+  nằm ở
   Phụ lục~\ref{app:tai_lap}.
 \end{itemize}
 
@@ -53,9 +53,11 @@ có làm thông lượng tăng tương ứng hay không, và một máy đạt �
 \subsection{Kết quả}
 Bảng~\ref{tab:e1_scaling} và Hình~\ref{fig:e1_scaling} trình bày kết quả. Một TaskManager
 duy trì khoảng \textbf{\num{3200} quyết định mỗi giây}; ba TaskManager đạt \textbf{ít nhất
-\num{7200} quyết định mỗi giây}. Với ba TaskManager, hệ thống theo kịp tải đến
-\num{7500}/s. Ở mức \num{10000}/s, generator chỉ phát được \num{7772}/s và job xử lý khoảng
-\num{93}\% lượng nhận vào. Ở lượt cơ sở, năng lực duy trì của một TaskManager là
+\num{7200} quyết định mỗi giây}. Với ba TaskManager, hệ thống theo kịp mọi mức tải mà generator
+phát được, nhưng generator không đạt mức mục tiêu: nó chỉ phát \num{3705}/s ở mức \num{5000},
+\num{6409}/s ở mức \num{7500} và \num{7772}/s ở mức \num{10000}, khi job xử lý khoảng \num{93}\%
+lượng nhận vào. Đây cũng là lý do đường ba TaskManager trong Hình~\ref{fig:e1_scaling} nằm dưới
+đường hai TaskManager ở mức \num{5000}: tải thực phát vào thấp hơn. Ở lượt cơ sở, năng lực duy trì của một TaskManager là
 \num{3000}--\num{3300} quyết định mỗi giây, và hệ thống theo kịp mức \num{2500}/s ở hai trong ba
 lần lặp.
 
@@ -65,7 +67,7 @@ lần lặp.
 \label{tab:e1_scaling}
 \begin{tabular}{@{}rrrr@{}}
 \toprule
-TaskManager & Mức tải cao nhất theo kịp & Thông lượng duy trì & So với một TM\\
+TaskManager & Mức tải mục tiêu cao nhất theo kịp & Thông lượng duy trì & So với một TM\\
 \midrule
 1 & không theo kịp ở \num{2500}/s & \num{3046}--\num{3425}/s & \num{1.0}$\times$\\
 2 & \num{5000}/s & \num{5620}--\num{5794}/s & khoảng \num{1.8}$\times$\\
@@ -161,10 +163,14 @@ gateway theo tải đầu vào.}
   này, trung vị của p95 và p99 đều nằm dưới ngưỡng; tuy vậy p99 dao động từ \num{106} ms đến
   \num{1400} ms giữa các lần lặp, cho thấy đuôi độ trễ chưa ổn định.
   \item \textbf{Điểm gãy nằm giữa \num{1500} và \num{2000} giao dịch mỗi giây}, tức khoảng
-  \num{50}--\num{60}\% năng lực duy trì đo ở E1 (\num{3000}--\num{3300} giao dịch mỗi giây với
+  một nửa đến hai phần ba năng lực duy trì đo ở E1 (\num{3000}--\num{3300} giao dịch mỗi giây với
   cùng cấu hình). Đây là một quan sát thực nghiệm: hệ thống chưa quá tải, nhưng khi mức sử dụng
   tăng, hàng đợi và các đợt chậm làm đuôi độ trễ tăng vọt. Mỗi giao dịch còn kèm một nhãn, nên
   toán tử xử lý gấp đôi số thông điệp so với số giao dịch.
+  \item \textbf{Từ \num{2500}/s trở lên, các con số không còn ổn định.} Ở \num{3000}/s, p95 trung vị
+  (\num{780} ms) thấp hơn ở \num{2500}/s chỉ vì chỉ hai trong ba lần chạy theo kịp tải, và p99
+  dao động từ \num{0.8} đến \num{33} giây giữa các lần lặp; vùng này thể hiện quá tải chứ không phải
+  một điểm vận hành.
   \item \textbf{Đuôi độ trễ xuất hiện thành từng đợt.} Các giây chậm tập trung thành cụm, không
   theo chu kỳ checkpoint, và khác nhau giữa các lần chạy. Đây là lý do nhóm báo cáo trung vị
   thay vì trung bình.
@@ -256,6 +262,8 @@ tách riêng đóng góp của từng thành phần:
   vào kết quả.
   \item Quyết định được nối với nhãn trong ClickHouse; các giao dịch thăm dò và giao dịch minh
   họa bị loại.
+  \item Hai ngưỡng \num{0.10} và \num{0.65} được chọn trên chính tập fraudTrain này
+  (Mục~\ref{sec:decide}), nên kết quả có thể lạc quan hơn trên dữ liệu chưa thấy.
   \item Lượt chạy hợp lệ: mỗi giao dịch có đúng một quyết định, không có bản ghi lỗi và
   TaskManager không khởi động lại.
 \end{itemize}
@@ -305,15 +313,14 @@ cách gắn cờ kết hợp.}
   \item \textbf{Các luật làm giảm mạnh precision.} Luật chỉ bổ sung \num{3.1} điểm phần trăm
   recall nhưng thêm khoảng \num{20200} dương tính giả, khiến precision của cách kết hợp giảm
   từ \num{30}\% xuống \num{10}\%.
-  \item \textbf{Nguyên nhân chính là luật di chuyển bất khả thi.} Luật này gắn cờ \num{19908}
-  giao dịch nhưng chỉ \num{176} giao dịch là gian lận (\num{0.9}\%), vì tọa độ cửa hàng trong
-  Sparkov không mô phỏng hành trình thật. Luật velocity hiệu quả hơn hẳn: \num{377} giao dịch,
-  trong đó \num{52} là gian lận (\num{14}\%).
+  \item \textbf{Nguyên nhân chính là luật di chuyển bất khả thi.} Có \num{19908} giao dịch bị gắn cờ
+  \emph{chỉ do} luật này, tức mô hình chấm dưới \num{0.10}, nhưng chỉ \num{176} giao dịch trong số
+  đó là gian lận (\num{0.9}\%), vì tọa độ cửa hàng trong Sparkov không mô phỏng hành trình thật.
+  Với velocity, \num{377} giao dịch bị gắn cờ chỉ do luật này, trong đó \num{52} là gian lận
+  (\num{14}\%). Các con số này nhỏ hơn tổng số cảnh báo của từng luật ở E4, vì chúng không tính
+  những giao dịch mà mô hình cũng đã gắn cờ.
   \item \textbf{Mô hình còn yếu vì thiếu đặc trưng lịch sử.} Đặc trưng chỉ lấy từ từng giao
   dịch, chưa có thông tin theo thẻ như số tiền so với mức chi tiêu trung bình của chủ thẻ.
-  \item \textbf{Kết quả E3 là cận trên lạc quan.} Hai ngưỡng của \texttt{decide()} được chọn trên
-  chính tập fraudTrain dùng để đánh giá; tập fraudTest chưa được dùng. Kết quả trên dữ liệu chưa
-  thấy có thể thấp hơn.
   \item \textbf{Quyết định \texttt{decline} có độ tin cậy cao nhưng hiếm.} Precision đạt
   \num{56.45}\% nhưng chỉ bắt được \num{3.73}\% gian lận; phần lớn gian lận được phát hiện qua
   \texttt{review}.

@@ -92,9 +92,19 @@
 
 \usepackage[
     sorting=nyt,
+    language=vietnamese,
     backend=bibtex,
     natbib=true]{biblatex}
 \addbibresource{References/refs.bib}
+% vietnamese.lbx only inherits the English strings, so name the common ones here.
+\DefineBibliographyStrings{vietnamese}{%
+  in = {Trong},
+  and = {và},
+  andothers = {và cộng sự},
+  page = {tr\adddot},
+  pages = {tr\adddot},
+  urlseen = {truy cập ngày},
+}
 \makeatletter
 \def\blx@maxline{77}
 \makeatother

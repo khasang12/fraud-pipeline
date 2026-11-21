@@ -11,7 +11,7 @@ bằng hai lệnh \texttt{make env} và \texttt{make up}.
 \section{Bộ dịch vụ Docker Compose}
 \label{sec:compose}
 
-Toàn bộ hệ thống, gọi chung là \textbf{stack}, được mô tả trong một tệp \texttt{docker-compose.yml}, gồm các dịch vụ liệt
+Toàn bộ hệ thống, gọi chung là \textbf{bộ dịch vụ} (stack), được mô tả trong một tệp \texttt{docker-compose.yml}, gồm các dịch vụ liệt
 kê ở Bảng~\ref{tab:dich_vu}. Để bảo đảm khả năng tái lập, mọi image bên ngoài đều được
 \textbf{ghim theo tag phiên bản chính xác}. Ba image do nhóm tự xây dựng (Flink, generator và
 gateway) chạy dưới quyền một người dùng thường thay vì root.
@@ -361,7 +361,7 @@ Chiến lược kiểm thử được chia thành ba tầng:
 \begin{itemize}
   \item \textbf{Kiểm thử đơn vị} (\texttt{tests/unit/}) bao phủ các luật phát hiện, mô hình,
   generator, gateway và công cụ thực nghiệm. Do các luật phát hiện được viết dưới dạng hàm
-  thuần, không phụ thuộc vào Flink, các kiểm thử này chạy được mà không cần cluster.
+  thuần, không phụ thuộc vào Flink, các kiểm thử này chạy được mà không cần cụm.
   \item \textbf{Contract test} (\texttt{tests/contract/}) bảo đảm các JSON Schema trong
   \texttt{contracts/schemas/} khớp với các dataclass trong gói \texttt{contracts}. Schema được
   xem là đóng băng; mọi thay đổi phá vỡ tương thích phải được thực hiện qua một topic mới

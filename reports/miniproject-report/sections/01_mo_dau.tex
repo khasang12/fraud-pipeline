@@ -44,17 +44,17 @@ Trên cơ sở đó, đề tài xây dựng một nguyên mẫu phát hiện gia
 Kappa}~\cite{kreps2014kappa}. Trong kiến trúc này, mọi sự kiện được ghi vào một \textbf{log sự kiện
 dùng chung} (shared log) trên Kafka, một job Apache Flink duy nhất đưa ra quyết định, và
 cũng chính log đó cung cấp dữ liệu cho tầng phân tích. Mục đích của nhóm là kiểm chứng,
-bằng số liệu đo đạc thực tế, mức độ trễ, thông lượng và độ chính xác mà kiến trúc này đạt
+bằng số liệu đo đạc thực tế, mức độ trễ, thông lượng và chất lượng phát hiện mà kiến trúc này đạt
 được khi triển khai trên phần cứng hạn chế.
 
 \section{Mục tiêu}
 \label{sec:muc_tieu}
 Đề tài đặt ra các mục tiêu định lượng sau:
 \begin{itemize}
-  \item \textbf{Độ trễ:} phân vị thứ 95 (\acrshort{p95}) của độ trễ quyết định
+  \item \textbf{Độ trễ} (latency): \textbf{phân vị} (percentile) thứ 95, viết tắt \acrshort{p95}, của độ trễ quyết định
   \textbf{nhỏ hơn \num{200} ms}. Độ trễ quyết định được tính từ lúc giao dịch được gửi
   (\texttt{produced\_at}) đến lúc job ra quyết định (\texttt{decided\_at}).
-  \item \textbf{Thông lượng:} xử lý \textbf{\num{10000} giao dịch đầu vào mỗi giây}.
+  \item \textbf{Thông lượng} (throughput): xử lý \textbf{\num{10000} giao dịch đầu vào mỗi giây}.
   \item \textbf{Chất lượng phát hiện:} đo precision, recall và PR-AUC của các luật và của
   mô hình so với nhãn thật.
 \end{itemize}
@@ -68,7 +68,7 @@ Với mỗi giao dịch, hệ thống đưa ra một trong ba quyết định: \
 \label{sec:pham_vi}
 Đề tài sử dụng tập dữ liệu tổng hợp \textbf{Sparkov}~\cite{sparkov2020kaggle} (\texttt{fraudTrain.csv}) gồm
 \num{1296675} giao dịch, trong đó chỉ \textbf{\num{0.58}\%} là giao dịch gian lận. Nhãn gian
-lận được đưa vào hệ thống \textbf{trễ \num{7} ngày} theo thời gian sự kiện (event time), nhằm
+lận được đưa vào hệ thống \textbf{trễ \num{7} ngày}, gọi là \textbf{nhãn trễ} (delayed label), theo thời gian sự kiện (event time), nhằm
 phản ánh thực tế rằng chủ thẻ thường chỉ phát hiện và báo cáo gian lận sau vài ngày. Vì là
 dữ liệu tổng hợp, Sparkov có hai hạn chế cần lưu ý khi diễn giải kết quả: tọa độ cửa hàng
 không phản ánh di chuyển thật của chủ thẻ, và dữ liệu không có ngày báo mất thẻ.
@@ -89,8 +89,8 @@ Các nội dung sau \emph{nằm ngoài phạm vi} của đề tài:
   ClickHouse và Grafana, khởi chạy bằng \texttt{make env} và \texttt{make up} sau khi tải dữ
   liệu, với các schema contract được kiểm thử tự động (Chương~\ref{chap:thiet_ke}
   và~\ref{chap:hien_thuc}).
-  \item \textbf{Bốn thực nghiệm tái lập được:} E1--E4 đánh giá thông lượng, độ trễ, độ chính
-  xác và hiệu quả của các luật cùng Bloom filter (Chương~\ref{chap:danh_gia} và
+  \item \textbf{Bốn thực nghiệm tái lập được:} E1--E4 đánh giá thông lượng, độ trễ, chất lượng
+  phát hiện và hiệu quả của các luật cùng Bloom filter (Chương~\ref{chap:danh_gia} và
   Phụ lục~\ref{app:tai_lap}).
   \item \textbf{Các bài học thực nghiệm có số đo kèm theo:} giới hạn của PyFlink khi cần độ
   trễ thấp và thông lượng cao, cùng mức độ phù hợp của các luật phát hiện trên dữ liệu
