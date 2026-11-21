@@ -3,48 +3,6 @@
 \fancyfoot[L]{\footnotesize Báo cáo Mini-project}
 \fancyfoot[R]{\footnotesize Trang {\thepage}/\pageref{LastPage}}
 
-\chapter{Các sai lệch so với tài liệu nhóm}
-\label{app:sai_lech}
-\thispagestyle{fancy}
-Bảng~\ref{tab:sai_lech} tóm tắt những điểm mà hệ thống được hiện thực khác với tài liệu thiết kế
-ban đầu của nhóm. Các sai lệch D1--D7 đã được nhóm thống nhất vào ngày 2/11/2026, trong khi
-D8--D20 phát sinh trong quá trình hiện thực và thực nghiệm. Phiên bản đầy đủ của bảng, kèm
-theo các số liệu đo đạc chi tiết, được lưu tại \texttt{docs/spec.md}, mục 9.
-
-\begin{longtable}{@{}p{0.07\textwidth}>{\raggedright\arraybackslash}p{0.4\textwidth}>{\raggedright\arraybackslash}p{0.45\textwidth}@{}}
-\caption{Tóm tắt các sai lệch D1--D20}\label{tab:sai_lech}\\
-\toprule
-\textbf{Mã} & \textbf{Thay đổi} & \textbf{Lý do} \\
-\midrule
-\endfirsthead
-\toprule
-\textbf{Mã} & \textbf{Thay đổi} & \textbf{Lý do} \\
-\midrule
-\endhead
-\bottomrule
-\endfoot
-D1 & \texttt{card\_id} dùng HMAC-SHA256 với khóa trong \texttt{.env}, thay cho SHA-256 thuần. & Không gian số thẻ nhỏ, nên băm thử mọi số thẻ là đảo ngược được SHA-256 thuần. \\
-D2 & Generator gửi nhãn cho mọi giao dịch, không chỉ giao dịch gian lận. & Mô hình cần mẫu âm để học. Đổi lại, tổng số thông điệp mà job xử lý \textbf{tăng gấp đôi}, nên năng lực tính theo giao dịch giảm khoảng một nửa (xem E2). \\
-D3 & Dòng demo đánh dấu bằng tiền tố \texttt{demo-} trong \texttt{transaction\_id}. & Không cần thay đổi schema của topic. \\
-D4 & Độ trễ consumer đọc bằng \texttt{make lag}, không có panel Grafana. & Grafana không đọc được lag của Flink nếu không thêm Prometheus và exporter. \\
-D5 & \texttt{kafka\_flush\_interval\_ms = 500} đặt trên từng bảng Kafka. & Cùng tác dụng với thiết lập toàn cục, nhưng chỉ áp dụng cho bảng Kafka. \\
-D6 & \texttt{decision\_latency} tính bằng cách nối với bảng \texttt{transactions}. & \texttt{decisions.v1} không có trường \texttt{produced\_at}. \\
-D7 & Định nghĩa schema cho \texttt{dlq.v1}. & Tài liệu nhóm nêu tên topic nhưng không nêu các trường. \\
-D8 & PyFlink chạy chế độ \texttt{thread}, gói lệnh \num{5} ms hoặc \num{100} bản ghi, buffer timeout \num{5} ms. & Chế độ process cho p50 từ \num{0.8} đến \num{4} s ở \num{200} sự kiện/s; thread mode cho p50 \num{10} ms, p95 \num{15} ms. \\
-D9 & Thêm \texttt{zstd-jni-1.5.6-10.jar} vào \texttt{/opt/flink/lib}. & Connector SQL không đóng gói \texttt{zstd-jni}; nguồn Kafka hỏng khi gặp lô nén zstd. \\
-D10 & Quyết định và cảnh báo ghi không có khóa Kafka. & Serializer của PyFlink không có cách đơn giản để đặt khóa theo từng bản ghi. Consumer đọc mọi phân vùng. \\
-D11 & MV dùng hàm \texttt{*OrNull} và \texttt{WHERE} để bỏ dòng hỏng. & Một dòng làm MV ném lỗi khiến ClickHouse đọc lại cùng một lô vô thời hạn và topic ngừng được nạp. \\
-D12 & Thư viện Python ghim bằng \texttt{==}, không kèm hash. & Mỗi image chỉ có một phụ thuộc trực tiếp; tệp hash cho cây phụ thuộc lớn của \texttt{apache-flink} đòi hỏi chi phí bảo trì lớn so với lợi ích. \\
-D13 & Giới hạn tài nguyên mặc định cho Docker Desktop \num{8} GB (TaskManager \num{2.5} GB, Grafana \num{768} MB). & Máy phát triển chỉ có \num{8} GB cho Docker. Grafana ở \num{384} MB bị dừng vì hết bộ nhớ. \\
-D14 & Mô hình và bộ đệm đặc trưng nằm trong biến toàn cục Python của TaskManager, không trong Flink state. & Giữ \texttt{model.py} không phụ thuộc Flink. Sau khi TaskManager khởi động lại, mô hình học lại từ đầu; lượt E3 không được có lần khởi động lại. \\
-D15 & Blacklist nạp lúc khởi động toán tử từ \texttt{BLACKLIST\_FILE}; thiếu tệp thì filter rỗng. & Tập dữ liệu không có nguồn blacklist. Mục trong tệp phải là \texttt{card\_id} đã HMAC (D1). \\
-D16 & Hồi quy logistic trực tuyến tự viết bằng thư viện chuẩn thay cho River. & River import module pybind11 của SciPy; module này deadlock trong thread mode (D8) và treo mọi toán tử Python. \\
-D17 & Velocity: hơn \num{4} giao dịch trong \num{1} giờ. Impossible travel chuyển sang kiểm tra thủ công (review) thay vì từ chối. & Velocity \num{60} s cho \num{0} cảnh báo; \num{1} giờ cho \num{595} cảnh báo, precision \num{21.3}\%, recall chỉ \num{1.7}\%. Impossible travel chỉ đạt precision \num{1.1}\% vì tọa độ Sparkov không phải di chuyển thật. \\
-D18 & Bỏ timestamp assigner và watermark. & Job không dùng cửa sổ hay timer, nên watermark không đổi quyết định nào. Bỏ chúng tăng năng lực từ \num{2222} lên \num{3514} quyết định/s. \\
-D19 & Ngưỡng \texttt{decide()}: review khi điểm $\ge \num{0.10}$, từ chối khi điểm $\ge \num{0.65}$. & Chọn offline trên toàn bộ fraudTrain: \num{0.10} cho F1 cao nhất (\num{0.344}); \num{0.65} cho precision cao nhất (\num{0.68}). \\
-D20 & \texttt{BLACKLIST} chuyển sang kiểm tra thủ công (review) thay vì từ chối; E1--E3 chạy với blacklist rỗng. & Sparkov không có ngày báo mất thẻ, nên thẻ trong danh sách bị cảnh báo ở mọi giao dịch: \num{38.0}\% số dòng, precision \num{0.77}\%. \\
-\end{longtable}
-
 \chapter{Tái lập thực nghiệm}
 \label{app:tai_lap}
 \thispagestyle{fancy}
@@ -84,7 +42,7 @@ RATES=2500,5000,7500,10000 STEP=45} & \num{3} phút mỗi cấu hình; $N = 1, 2
 E2 & \texttt{make e2} & \num{3} lần $\times$ \num{14} phút; tự reset stack\\
 E3 & \texttt{DATA\_FILE=/data/raw/fraudTrain.csv make replay RATE=2500}, rồi
 \texttt{make eval-e3} & Khoảng \num{10} phút phát lại; không để TaskManager khởi động lại
-(D14)\\
+\\
 E4 & \texttt{make e4 DATA=data/raw/fraudTrain.csv} & Chạy offline, không cần stack\\
 \bottomrule
 \end{tabular}

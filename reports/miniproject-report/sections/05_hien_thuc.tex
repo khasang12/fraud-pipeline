@@ -4,8 +4,7 @@
 Chương này trình bày cách thiết kế ở Chương~\ref{chap:thiet_ke} được hiện thực thành một
 hệ thống chạy hoàn chỉnh trên một máy laptop. Nội dung lần lượt đi qua bộ dịch vụ Docker
 Compose, bộ sinh dữ liệu, tầng lưu trữ phân tích ClickHouse, dashboard Grafana, gateway mô
-phỏng, công cụ thực nghiệm, chiến lược kiểm thử và các lựa chọn bảo mật. Phần cuối chương
-tổng kết những vấn đề kỹ thuật đáng kể mà nhóm gặp phải cùng cách khắc phục. Toàn bộ cấu
+phỏng, công cụ thực nghiệm, chiến lược kiểm thử và các lựa chọn bảo mật. Toàn bộ cấu
 hình được quản lý trong kho mã nguồn: sau khi tải tập dữ liệu, hệ thống được khởi chạy chỉ
 bằng hai lệnh \texttt{make env} và \texttt{make up}.
 
@@ -38,7 +37,7 @@ Dịch vụ & Image & Vai trò & RAM\\
 \end{tabular}
 \end{table}
 
-Các giới hạn bộ nhớ mặc định được chọn cho Docker Desktop có \textbf{\num{8} GB} bộ nhớ (D13).
+Các giới hạn bộ nhớ mặc định được chọn cho Docker Desktop có \textbf{\num{8} GB} bộ nhớ.
 Đây là \emph{giới hạn trên} của từng dịch vụ chứ không phải lượng bộ nhớ được giữ trước;
 generator và gateway chỉ chạy trong lúc thực nghiệm. Trong quá trình thử nghiệm, Grafana với giới hạn \num{384} MB bị hệ điều hành
 dừng do hết bộ nhớ khi dashboard làm mới với chu kỳ \num{1}--\num{2} giây; vì vậy giới hạn
@@ -78,7 +77,7 @@ Topic & Phân vùng & Thời gian lưu\\
 \end{table}
 
 \textbf{Cấu hình Flink.} Ba dịch vụ Flink dùng chung một image và một khối cấu hình
-\texttt{FLINK\_PROPERTIES}. Ba thiết lập ảnh hưởng trực tiếp đến độ trễ (D8):
+\texttt{FLINK\_PROPERTIES}. Ba thiết lập ảnh hưởng trực tiếp đến độ trễ là:
 \begin{itemize}
   \item chế độ thực thi Python \textbf{\texttt{thread}} thay cho chế độ process;
   \item gói lệnh Python tối đa \textbf{\num{5} ms} hoặc \num{100} bản ghi;
@@ -98,7 +97,7 @@ từng dòng và gửi vào Kafka, thay vì nạp toàn bộ tệp vào bộ nh�
 giao dịch trên \texttt{transactions.v1} và một nhãn tương ứng trên \texttt{labels.v1}.
 
 \textbf{Ẩn danh hóa số thẻ.} Số thẻ \texttt{cc\_num} được thay bằng giá trị
-$\mathrm{HMAC\text{-}SHA256}(\texttt{CARD\_HASH\_KEY}, \texttt{cc\_num})$ (D1), như ở
+$\mathrm{HMAC\text{-}SHA256}(\texttt{CARD\_HASH\_KEY}, \texttt{cc\_num})$, như ở
 Mã~\ref{lst:hmac}. Nhóm không dùng SHA-256 thuần vì không gian số thẻ tương đối nhỏ: kẻ tấn
 công có thể băm thử toàn bộ các số thẻ khả dĩ để tìm lại số gốc. Khóa bí mật chỉ nằm trong
 tệp \texttt{.env} và không được đưa vào Git. Ngoài ra, các trường thông tin cá nhân như họ
@@ -150,7 +149,7 @@ tương tự thực tế khi chủ thẻ phát hiện và báo cáo gian lận s
 \end{figure}
 
 Generator gửi nhãn cho \emph{mọi} giao dịch chứ không chỉ các giao dịch gian lận, vì mô hình
-cần cả mẫu âm để học (D2). Cái giá của lựa chọn này là \textbf{số thông điệp mà job phải xử
+cần cả mẫu âm để học. Cái giá của lựa chọn này là \textbf{số thông điệp mà job phải xử
 lý tăng gấp đôi}: ở tải \num{2000} giao dịch mỗi giây, job thực tế xử lý khoảng \num{4000}
 thông điệp mỗi giây. Đây là một trong các nguyên nhân khiến độ trễ tăng mạnh trong khoảng
 \num{1500}--\num{2000} giao dịch mỗi giây (Mục~\ref{sec:e2}).
@@ -166,7 +165,7 @@ generator với một nhân CPU đạt \num{9391} giao dịch mỗi giây, tức
 \textbf{Kịch bản minh họa.} Tùy chọn \texttt{--scenario impossible-travel} gửi hai giao dịch
 của một thẻ minh họa: một giao dịch tại New York và một giao dịch tại Los Angeles \num{10}
 phút sau đó. Mã của các giao dịch này mang tiền tố \texttt{demo-}, nhờ đó bước chấm điểm có
-thể loại chúng ra mà không cần thay đổi schema (D3).
+thể loại chúng ra mà không cần thay đổi schema.
 
 \section{ClickHouse}
 \label{sec:clickhouse}
@@ -205,13 +204,13 @@ Bốn topic còn lại đi theo cùng một mẫu.}
 \textbf{Bảng Kafka engine.} Bảng này giữ các trường thời gian và số tiền \emph{dưới dạng
 chuỗi}, đúng như trong JSON nhận được; việc chuyển kiểu được dời sang bước sau. Mỗi bảng tự
 thiết lập \texttt{kafka\_flush\_interval\_ms = 500} thay cho thiết lập
-toàn cục được đề xuất trong tài liệu nhóm (D5). Bên cạnh đó, chế độ
+toàn cục được đề xuất trong tài liệu nhóm. Bên cạnh đó, chế độ
 \texttt{kafka\_handle\_error\_mode = 'stream'} ghi các thông điệp JSON không hợp lệ vào cột
 \texttt{\_error} thay vì báo lỗi.
 
 \textbf{MV không làm dừng quá trình nạp khi gặp dòng lỗi.} \acrshort{mv} chuyển đổi kiểu dữ
 liệu bằng các hàm \texttt{*OrNull}, sau đó lọc bỏ dòng không hợp lệ bằng mệnh đề
-\texttt{WHERE} (D11). Nguyên tắc này xuất phát từ một sự cố thực tế: \textbf{khi MV ném lỗi
+\texttt{WHERE}. Nguyên tắc này xuất phát từ một sự cố thực tế: \textbf{khi MV ném lỗi
 trên một dòng, ClickHouse sẽ đọc lại cùng một lô dữ liệu vô thời hạn và topic đó ngừng được
 nạp}. Cái giá phải trả là các dòng thiếu trường bị bỏ qua mà không được đếm; chỉ JSON hỏng
 được ghi nhận qua cột \texttt{\_error}. Mã~\ref{lst:mv} trình bày MV của topic
@@ -243,7 +242,7 @@ trong dữ liệu Sparkov thuộc giai đoạn 2019--2020.
 \textbf{Các view đo độ trễ.} Do topic \texttt{decisions.v1} không chứa trường
 \texttt{produced\_at}, view \texttt{decision\_latency} nối bảng quyết định với bảng giao dịch
 theo \texttt{transaction\_id} để tính hiệu
-$\textit{decided\_at} - \textit{produced\_at}$ (D6). Trong khi đó, view
+$\textit{decided\_at} - \textit{produced\_at}$. Trong khi đó, view
 \texttt{visibility\_latency} đo khoảng thời gian từ lúc giao dịch được gửi đến lúc dòng tương
 ứng có thể truy vấn được trong ClickHouse. Thực nghiệm E2 (Mục~\ref{sec:e2}) sử dụng cả hai
 view này.
@@ -306,12 +305,12 @@ tắc fail open.}
 Gateway gửi các giao dịch thăm dò với tốc độ \num{50} yêu cầu mỗi giây, mỗi giao dịch có mã
 mang tiền tố \texttt{gw-}. Các giao dịch này luân phiên trên \num{10000} thẻ riêng, nên
 \textbf{không ảnh hưởng đến trạng thái của các thẻ thật}. Mỗi thẻ thăm dò được dùng lại sau
-khoảng \num{200} giây. Do luật velocity xét cửa sổ \num{1} giờ (D17), ở các bước cuối của E2
+khoảng \num{200} giây. Do luật velocity xét cửa sổ \num{1} giờ, ở các bước cuối của E2
 (từ bước thứ năm trở đi) một thẻ thăm dò có thể vượt bốn giao dịch trong một giờ và bị chuyển
 sang \texttt{review}. Điều này chỉ đổi loại quyết định của giao dịch thăm dò, không ảnh hưởng
 đến phép đo độ trễ.
 
-Vì quyết định được ghi mà không có khóa Kafka (D10), gateway phải đọc tất cả phân vùng của
+Vì quyết định được ghi mà không có khóa Kafka, gateway phải đọc tất cả phân vùng của
 \texttt{decisions.v1}, bắt đầu từ offset cuối. Nếu quyết định không trở về trong vòng
 \num{200} ms, gateway áp dụng \textbf{cơ chế mặc định cho qua} (fail open), tức là chấp nhận
 giao dịch, bởi một hệ thống thanh toán không nên từ chối khách hàng chỉ vì bộ phát hiện phản
@@ -345,7 +344,7 @@ hiện thành từng đợt.\\
 \texttt{eval\_accuracy.py} & E3 & Nối quyết định với nhãn trong ClickHouse, loại bỏ các dòng
 \texttt{gw-} và \texttt{demo-}, rồi tính precision, recall, \acrshort{prauc} và
 \acrshort{rocauc}.\\
-\texttt{tune\_thresholds.py} & D19 & Chọn ngưỡng cho \texttt{decide()} ở chế độ offline, dùng
+\texttt{tune\_thresholds.py} & E3 & Chọn ngưỡng cho \texttt{decide()} ở chế độ offline, dùng
 chính các bộ phát hiện và mô hình của job.\\
 \texttt{e4\_offline.py} & E4 & Chạy các bộ phát hiện và Bloom filter mà không cần Flink; đo số
 cảnh báo theo từng luật và \acrshort{fpr}.\\
@@ -391,62 +390,13 @@ thông qua các biện pháp sau:
   sinh khóa ngẫu nhiên bằng \texttt{openssl rand}, và \texttt{make up} từ chối khởi động nếu
   tệp cấu hình vẫn còn giá trị \texttt{change-me}.
   \item \textbf{Ẩn danh hóa ngay tại nguồn.} Số thẻ được thay bằng \acrshort{hmac} thay vì
-  SHA-256 thuần (D1), và các trường thông tin cá nhân bị loại bỏ ngay khi đọc.
+  SHA-256 thuần, và các trường thông tin cá nhân bị loại bỏ ngay khi đọc.
   \item \textbf{An toàn chuỗi cung ứng.} Các image được ghim theo tag phiên bản chính xác
   (chưa ghim theo digest \texttt{@sha256:}, nên vẫn phụ thuộc vào việc tag không bị thay
   thế). Các tệp JAR
   tải về (Kafka connector và \texttt{zstd-jni}) được kiểm tra checksum SHA-256 trong quá trình
-  build, còn thư viện Python được ghim bằng toán tử \texttt{==} (D12).
+  build, còn thư viện Python được ghim bằng toán tử \texttt{==}.
   \item \textbf{Giới hạn bề mặt mạng.} Các cổng chỉ được bind vào \texttt{127.0.0.1}, và các
   image tự xây dựng chạy dưới quyền người dùng không phải root.
 \end{itemize}
 TLS, SASL và kho quản lý bí mật nằm ngoài phạm vi của nguyên mẫu này.
-
-\section{Các vấn đề gặp phải và cách xử lý}
-\label{sec:van_de}
-
-Bảng~\ref{tab:van_de} tổng hợp những vấn đề tốn nhiều thời gian nhất trong quá trình hiện
-thực. Điểm chung của chúng là hệ thống hỏng hoặc treo mà không đưa ra thông báo lỗi rõ ràng,
-nên việc chẩn đoán đòi hỏi đo đạc và thử nghiệm trực tiếp. Danh sách đầy đủ các sai lệch so
-với thiết kế ban đầu được trình bày ở Phụ lục~\ref{app:sai_lech}.
-
-\begin{table}[H]
-\centering\small
-\caption{Các vấn đề chính trong quá trình hiện thực}
-\label{tab:van_de}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}p{0.32\textwidth}>{\raggedright\arraybackslash}p{0.30\textwidth}r@{}}
-\toprule
-Triệu chứng & Nguyên nhân & Cách xử lý & Mã\\
-\midrule
-Độ trễ p50 từ \num{0.8} đến \num{4} s ở mức \num{200} sự kiện/s &
-Chế độ process của PyFlink và cơ chế gom lệnh mặc định \num{1} s &
-Chuyển sang chế độ \texttt{thread}, gói lệnh \num{5} ms, buffer timeout \num{5} ms; p50 giảm
-còn \num{10} ms & D8\\
-Job treo ở trạng thái INITIALIZING, không có lỗi &
-River import một module pybind11 của SciPy; module này deadlock trong thread mode &
-Thay River bằng hồi quy logistic chỉ dùng thư viện chuẩn; nguyên nhân được xác định bằng
-\texttt{py-spy} & D16\\
-Nguồn Kafka thất bại khi gặp lô nén zstd &
-Connector SQL không đóng gói kèm \texttt{zstd-jni} &
-Bổ sung JAR \texttt{zstd-jni} có kiểm tra checksum vào image & D9\\
-Thiết lập của toán tử Python quay về mặc định &
-\texttt{flink-submit} không chạy qua entrypoint nên client không đọc được
-\texttt{FLINK\_PROPERTIES} &
-Nộp job thông qua \texttt{/docker-entrypoint.sh} & --\\
-Một topic ngừng được nạp vào ClickHouse &
-MV ném lỗi trên một dòng không hợp lệ, khiến ClickHouse đọc lại lô vô thời hạn &
-Dùng các hàm \texttt{*OrNull} kết hợp \texttt{WHERE} & D11\\
-Grafana bị dừng do hết bộ nhớ &
-Plugin ClickHouse với chu kỳ làm mới \num{1}--\num{2} s cần nhiều hơn \num{384} MB &
-Nâng giới hạn lên \num{768} MB & D13\\
-Tăng số slot không làm tăng thông lượng &
-Mỗi TaskManager là một interpreter Python với một GIL duy nhất &
-Tăng số TaskManager: \texttt{TM\_REPLICAS=N}, \texttt{TASK\_SLOTS=1} & --\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Từ các sự cố trên, nhóm rút ra một nguyên tắc chung khi làm việc với PyFlink: \textbf{mọi phụ
-thuộc Python của job nên là mã Python thuần hoặc extension C thông thường, tránh các module
-pybind11}. Khi job treo mà không báo lỗi, công cụ \texttt{py-spy dump} chạy bên trong
-TaskManager cho phép xác định luồng nào đang bị chặn.

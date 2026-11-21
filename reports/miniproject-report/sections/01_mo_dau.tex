@@ -72,7 +72,7 @@ Với mỗi giao dịch, hệ thống đưa ra một trong ba quyết định: \
 lận được đưa vào hệ thống \textbf{trễ \num{7} ngày} theo thời gian sự kiện (event time), nhằm
 phản ánh thực tế rằng chủ thẻ thường chỉ phát hiện và báo cáo gian lận sau vài ngày. Vì là
 dữ liệu tổng hợp, Sparkov có hai hạn chế cần lưu ý khi diễn giải kết quả: tọa độ cửa hàng
-không phản ánh di chuyển thật của chủ thẻ (D17), và dữ liệu không có ngày báo mất thẻ (D20).
+không phản ánh di chuyển thật của chủ thẻ, và dữ liệu không có ngày báo mất thẻ.
 
 Các nội dung sau \emph{nằm ngoài phạm vi} của đề tài:
 \begin{itemize}
@@ -93,9 +93,9 @@ Các nội dung sau \emph{nằm ngoài phạm vi} của đề tài:
   \item \textbf{Bốn thực nghiệm tái lập được:} E1--E4 đánh giá thông lượng, độ trễ, độ chính
   xác và hiệu quả của các luật cùng Bloom filter (Chương~\ref{chap:danh_gia} và
   Phụ lục~\ref{app:tai_lap}).
-  \item \textbf{Các bài học thực nghiệm có số đo kèm theo:} giới hạn của PyFlink (chế độ
-  thread, GIL, phụ thuộc pybind11) và mức độ phù hợp của các luật trên dữ liệu Sparkov
-  (D8, D16--D20, Phụ lục~\ref{app:sai_lech}).
+  \item \textbf{Các bài học thực nghiệm có số đo kèm theo:} giới hạn của PyFlink khi cần độ
+  trễ thấp và thông lượng cao, cùng mức độ phù hợp của các luật phát hiện trên dữ liệu
+  tổng hợp Sparkov (Chương~\ref{chap:danh_gia}).
 \end{itemize}
 
 \section{Cấu trúc báo cáo}
@@ -114,6 +114,5 @@ Phần còn lại của báo cáo được tổ chức như sau:
   dữ liệu, ClickHouse, Grafana, gateway, công cụ thực nghiệm, kiểm thử và bảo mật.
   \item \textbf{Chương~\ref{chap:danh_gia}} báo cáo kết quả của bốn thực nghiệm E1--E4.
   \item \textbf{Chương~\ref{chap:ket_luan}} tổng kết kết quả và đề xuất hướng phát triển.
-  \item \textbf{Phụ lục~\ref{app:sai_lech}} liệt kê các sai lệch so với thiết kế ban đầu;
-  \textbf{Phụ lục~\ref{app:tai_lap}} cung cấp các lệnh để tái lập thực nghiệm.
+  \item \textbf{Phụ lục~\ref{app:tai_lap}} cung cấp các lệnh để tái lập thực nghiệm.
 \end{itemize}

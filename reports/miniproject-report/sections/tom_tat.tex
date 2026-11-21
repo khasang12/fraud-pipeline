@@ -2,38 +2,28 @@
 \thispagestyle{empty}
 \addcontentsline{toc}{chapter}{Tóm tắt}
 
-\textbf{Bài toán.} Khi một thẻ bị đánh cắp, ngân hàng cần chặn giao dịch gian lận
-\emph{ngay lúc thanh toán}, chứ không phải sau khi đối soát vào cuối ngày. Vì vậy, mỗi giao
-dịch phải được kiểm tra và có quyết định chỉ trong vài trăm mili giây. Nhóm đặt mục tiêu
-\textbf{dưới \num{200} ms} cho mỗi quyết định.
+Khi một thẻ thanh toán bị đánh cắp, ngân hàng cần phát hiện và chặn giao dịch gian lận
+\emph{ngay tại thời điểm thanh toán}, thay vì chờ đến khi đối soát vào cuối ngày. Điều này
+đòi hỏi mỗi giao dịch phải được đánh giá và có quyết định chỉ trong vài trăm mili giây. Báo
+cáo này nghiên cứu khả năng đáp ứng yêu cầu đó bằng \textbf{xử lý luồng} (stream processing),
+thông qua một nguyên mẫu hệ thống phát hiện gian lận được thiết kế để vận hành trên phần
+cứng hạn chế.
 
-\textbf{Giải pháp.} Nhóm xây dựng một hệ thống \emph{xử lý luồng} (stream processing) chạy
-trọn vẹn trên \textbf{một máy laptop}. Hệ thống hoạt động như sau:
-\begin{itemize}
-  \item Mọi giao dịch được ghi vào \textbf{Kafka}, một nhật ký sự kiện dùng chung.
-  \item Một chương trình \textbf{Apache Flink} đọc từng giao dịch, áp dụng ba luật phát hiện
-  và một mô hình học máy, rồi trả về một trong ba quyết định: \emph{chấp nhận}, \emph{chuyển
-  kiểm tra} hoặc \emph{từ chối}.
-  \item Mô hình tự học dần từ các nhãn gian lận, vốn chỉ đến sau \num{7} ngày.
-  \item \textbf{ClickHouse} lưu toàn bộ dữ liệu để phân tích, và \textbf{Grafana} hiển thị kết
-  quả theo thời gian thực.
-\end{itemize}
+Nhóm xây dựng hệ thống theo \textbf{kiến trúc Kappa}: mọi giao dịch đi qua một nhật ký sự
+kiện dùng chung và được một chương trình xử lý luồng duy nhất đánh giá. Quyết định cho mỗi
+giao dịch được đưa ra bằng cách kết hợp các luật phát hiện với một mô hình học máy có khả
+năng học dần từ các nhãn gian lận, vốn chỉ được biết sau nhiều ngày. Cùng nguồn dữ liệu đó
+cũng phục vụ việc phân tích và giám sát hệ thống theo thời gian thực.
 
-\textbf{Kết quả.} Nhóm thử nghiệm trên \num{1296675} giao dịch của tập dữ liệu Sparkov:
-\begin{itemize}
-  \item \textbf{Độ trễ:} mục tiêu \num{200} ms đạt được khi tải không vượt quá
-  \textbf{\num{1000} giao dịch/giây}; ở mức này, \num{95}\% quyết định có trong vòng
-  \num{37} ms.
-  \item \textbf{Thông lượng:} một tiến trình xử lý (TaskManager) đạt khoảng \num{3200} quyết
-  định/giây; ba tiến trình chạy song song trên cùng máy đạt hơn \num{7200}/giây, nhưng khi đó
-  độ trễ tăng lên vài giây. Hệ thống \emph{chưa đạt} mục tiêu \num{10000} giao dịch/giây.
-  \item \textbf{Độ chính xác:} mô hình đạt PR-AUC \num{0.216}, cao gấp khoảng \num{37} lần
-  so với đoán ngẫu nhiên (\num{0.0058}).
-  \item \textbf{Bloom filter:} tỉ lệ báo nhầm \num{0.994}\% với gần \num{1} triệu thẻ, đúng
-  với thiết kế \num{1}\%.
-\end{itemize}
-Giới hạn chính về thông lượng đến từ Python: mỗi tiến trình chỉ thực thi mã Python trên
-\emph{một luồng tại một thời điểm} (GIL), nên muốn nhanh hơn phải thêm tiến trình.
+Kết quả thực nghiệm trên tập dữ liệu Sparkov cho thấy hệ thống \textbf{đáp ứng được mục tiêu
+độ trễ dưới \num{200} ms ở mức tải vừa phải}, khoảng một nghìn giao dịch mỗi giây. Khi tải
+tăng cao hơn, thông lượng vẫn tăng theo tài nguyên được cấp nhưng độ trễ tăng lên đáng kể, và
+hệ thống \emph{chưa đạt} mục tiêu mười nghìn giao dịch mỗi giây trên một máy. Về chất lượng
+phát hiện, mô hình học máy tốt hơn rõ rệt so với đoán ngẫu nhiên và đóng góp phần lớn vào
+khả năng phát hiện gian lận, trong khi một số luật tỏ ra kém hiệu quả trên dữ liệu tổng hợp.
+Các kết quả này cho thấy kiến trúc Kappa phù hợp với bài toán phát hiện gian lận thời gian
+thực, đồng thời chỉ ra rằng giới hạn hiệu năng chủ yếu nằm ở môi trường thực thi Python của
+chương trình xử lý luồng.
 
 \vspace{0.5em}
 \noindent\textbf{Từ khóa:} phát hiện gian lận, xử lý luồng, kiến trúc Kappa, Apache Flink,
