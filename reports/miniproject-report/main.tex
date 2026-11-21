@@ -79,7 +79,6 @@
 \usepackage[
     sorting=nyt,
     backend=bibtex,
-    defernumbers=true,
     natbib=true]{biblatex}
 \addbibresource{References/refs.bib}
 \makeatletter
@@ -110,7 +109,7 @@
 }
 \fancyfoot{}
 \fancyfoot[L]{\footnotesize Báo cáo Mini-project}
-\fancyfoot[R]{\footnotesize Trang {\thepage}/\pageref{mylastpage}}
+\fancyfoot[R]{\footnotesize Trang {\thepage}}
 \renewcommand{\headrulewidth}{0.3pt}
 \renewcommand{\footrulewidth}{0.3pt}
 
@@ -181,6 +180,8 @@
 \newpage
 \pagestyle{fancy}
 \pagenumbering{arabic}
+% Body pages show "x/N"; N counts every arabic page, appendices included.
+\fancyfoot[R]{\footnotesize Trang {\thepage}/\pageref{LastPage}}
 
 \input{sections/01_mo_dau}
 \input{sections/02_tong_quan}
@@ -195,7 +196,6 @@
 
 \addcontentsline{toc}{chapter}{Tài liệu tham khảo}
 \printbibliography[title={Tài liệu tham khảo}]
-\label{mylastpage}
 
 \input{sections/phu_luc}
 \end{document}
