@@ -198,10 +198,8 @@ một quyết định. Hình~\ref{fig:e3_luong} mô tả trình tự xử lý m�
   \end{itemize}
   \item \textbf{Mô hình} tính \emph{điểm rủi ro} trong khoảng $[0, 1]$ và lưu đặc trưng của
   giao dịch vào bộ đệm để học khi nhãn đến.
-  \item Hàm \texttt{decide()} kết hợp cảnh báo và điểm thành một quyết định: \texttt{decline}
-  nếu điểm $\ge \num{0.65}$; nếu không, \texttt{review} khi có ít nhất một cảnh báo hoặc điểm
-  $\ge \num{0.10}$; còn lại là \texttt{approve}. Quyết định ghi kèm điểm và danh sách lý do
-  (tên các luật đã kích hoạt).
+  \item Hàm \texttt{decide()} kết hợp cảnh báo và điểm thành một quyết định theo cây quyết định ở
+  Hình~\ref{fig:decide}, rồi ghi kèm điểm và danh sách lý do.
   \item Bảy ngày sau theo event time, nhãn của giao dịch đến và mô hình cập nhật trọng số.
 \end{enumerate}
 
@@ -334,8 +332,8 @@ không, và mỗi luật sinh ra bao nhiêu cảnh báo với độ chính xác 
 \begin{itemize}
   \item Chạy \emph{offline}, không cần Flink: phát lại toàn bộ tập dữ liệu qua chính các bộ phát
   hiện và Bloom filter của job.
-  \item Bloom filter có \num{9585058} bit và \num{7} hàm băm, tương ứng thiết kế cho một triệu
-  phần tử với FPR \num{1}\% (Mục~\ref{sec:bloom}).
+  \item Bloom filter dùng đúng cấu hình của hệ thống (Mục~\ref{sec:detectors}), thiết kế cho một
+  triệu phần tử với FPR \num{1}\%.
   \item Danh sách đen gồm một nửa số thẻ gian lận (\num{381} trên \num{762} thẻ, chọn ngẫu nhiên với
   hạt giống cố định).
   \item Hai lượt đo: chỉ với \num{381} thẻ này, và với thêm \num{999000} mã giả để đưa Bloom
@@ -343,8 +341,7 @@ không, và mỗi luật sinh ra bao nhiêu cảnh báo với độ chính xác 
 \end{itemize}
 
 \subsection{Kết quả}
-Với \num{999381} phần tử, \textbf{FPR đo được là \num{0.994}\%}, khớp mục tiêu \num{1}\%; mảng
-bit chiếm khoảng \num{1.2} MB cho mỗi toán tử. Bảng~\ref{tab:e4_rules} và
+Với \num{999381} phần tử, \textbf{FPR đo được là \num{0.994}\%}, khớp mục tiêu \num{1}\%. Bảng~\ref{tab:e4_rules} và
 Hình~\ref{fig:e4_rules_bloom} trình bày số cảnh báo theo từng luật.
 
 \begin{table}[H]
