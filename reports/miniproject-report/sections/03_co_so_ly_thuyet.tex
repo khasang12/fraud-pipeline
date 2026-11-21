@@ -6,24 +6,24 @@
 Trong xử lý luồng, \textbf{thời gian sự kiện} (event time) là lúc sự việc xảy ra,
 còn \textbf{thời gian xử lý} (processing time) là lúc hệ thống nhận và xử lý sự kiện.
 Hai mốc này có thể lệch nhau do thiết bị ngoại tuyến, mạng hoặc hàng đợi. Hệ thống dùng
-watermark để ước lượng mức thời gian sự kiện đã nhận đủ dữ liệu; watermark giúp đóng cửa sổ
-thời gian nhưng không bảo đảm tuyệt đối rằng sẽ không còn dữ liệu đến muộn
+\textbf{watermark} để ước lượng mức thời gian sự kiện đã nhận đủ dữ liệu; watermark giúp đóng cửa sổ
+thời gian nhưng \emph{không bảo đảm tuyệt đối} rằng sẽ không còn dữ liệu đến muộn
 \cite{akidau2015dataflow}.
 
-Với trạng thái theo khóa (keyed state), bộ xử lý chia luồng theo khóa, chẳng hạn mã thẻ,
+Với \textbf{trạng thái theo khóa} (keyed state), bộ xử lý chia luồng theo khóa, chẳng hạn mã thẻ,
 rồi giữ trạng thái của từng khóa cạnh toán tử. Một giao dịch mới có thể tra lịch sử của
 chính thẻ đó mà không cần gọi cơ sở dữ liệu ngoài. Trạng thái này phải có thời hạn lưu trữ
-để số khóa không hoạt động không làm bộ nhớ tăng mãi. Khi máy lỗi, checkpoint ghi nhất
+để số khóa không hoạt động không làm bộ nhớ tăng mãi. Khi máy lỗi, \textbf{checkpoint} ghi nhất
 quán trạng thái toán tử và vị trí đọc nguồn; khôi phục từ checkpoint rồi phát lại log cho
 phép trạng thái tiếp tục tương ứng với dữ liệu đã đọc \cite{carbone2015snapshots}.
 
 \section{Bloom filter}
 \label{sec:bloom}
-Bloom filter là cấu trúc xác suất để kiểm tra một phần tử có thể thuộc tập hợp hay chắc
-chắn không thuộc tập hợp. Cấu trúc gồm mảng $m$ bit và $k$ hàm băm độc lập. Khi thêm một
+\textbf{Bloom filter} là cấu trúc dữ liệu xác suất dùng để kiểm tra một phần tử \emph{có thể
+thuộc} tập hợp hay \emph{chắc chắn không thuộc} tập hợp. Cấu trúc gồm mảng $m$ bit và $k$ hàm băm độc lập. Khi thêm một
 phần tử, cấu trúc đặt $k$ bit tương ứng thành 1. Khi tra cứu, chỉ cần một bit bằng 0 là
 phần tử chắc chắn chưa được thêm; nếu tất cả bit đều bằng 1 thì phần tử có thể đã được
-thêm. Va chạm có thể gây dương tính giả, nhưng cấu trúc chuẩn không có âm tính giả
+thêm. Va chạm có thể gây dương tính giả, nhưng cấu trúc chuẩn \textbf{không có âm tính giả}
 \cite{bloom1970space}.
 
 Với $n$ phần tử đã thêm, xác suất dương tính giả xấp xỉ
@@ -43,7 +43,7 @@ hình mục tiêu của blacklist trong dự án; E4 đo FPR \num{0.994}\% ở \
 
 \section{Hồi quy logistic trực tuyến với SGD}
 \label{sec:logreg}
-Mô hình hồi quy logistic ánh xạ vector đặc trưng $x$ thành xác suất gian lận
+Mô hình \textbf{hồi quy logistic} ánh xạ vector đặc trưng $x$ thành xác suất gian lận
 \begin{equation}
   P(y=1\mid x)=\sigma(w^Tx+b),
   \qquad \sigma(z)=\frac{1}{1+e^{-z}}.
@@ -59,19 +59,20 @@ $L_2$:
 Trong hiện thực của dự án, các đặc trưng số được chuẩn hóa bằng thống kê chạy Welford,
 đặc trưng chuỗi được one-hot, và mô hình học bằng một bước stochastic gradient descent
 (SGD) cho mỗi nhãn. Hệ số chặn bắt đầu ở $-4$ để phản ánh tỷ lệ gian lận thấp. Mô hình
-dùng thư viện chuẩn Python; River bị loại vì import phần mở rộng SciPy/pybind11 có thể
-deadlock trong PyFlink thread mode (D16).
+chỉ dùng thư viện chuẩn của Python. Thư viện River bị loại vì nó nạp một phần mở rộng
+SciPy viết bằng pybind11, vốn gây deadlock khi PyFlink chạy ở chế độ thread.
 
 \section{Học với nhãn trễ}
 \label{sec:nhan_tre}
-Mô hình phải chấm điểm giao dịch trước khi biết giao dịch đó có gian lận hay không. Bộ sinh
+Mô hình phải chấm điểm giao dịch \textbf{trước khi biết} giao dịch đó có gian lận hay không. Bộ sinh
 dữ liệu phát nhãn trễ \num{7} ngày theo event time. Khi giao dịch đến, mô hình lưu đặc trưng theo
 \texttt{transaction\_id} trong bộ đệm FIFO tối đa \num{50000} phần tử; khi nhãn đến, nó lấy đặc
 trưng tương ứng và cập nhật trọng số. Bộ đệm bị giới hạn để kiểm soát bộ nhớ, nên bản ghi
 cũ nhất sẽ bị bỏ nếu nhãn chưa đến trước khi bộ đệm đầy.
 
-Mô hình hiện là biến toàn cục trong tiến trình Python của TaskManager, không thuộc
-Flink-managed state. Vì vậy, khởi động lại TaskManager làm mất trọng số và bộ đệm đang có;
+Mô hình hiện là biến toàn cục trong tiến trình Python của TaskManager, không thuộc trạng
+thái do Flink quản lý. Vì vậy, \emph{khởi động lại TaskManager làm mất trọng số và bộ đệm
+đang có};
 E3 không gặp lần khởi động lại nào. Khi đánh giá E3, tuần đầu tiên chưa nhận nhãn vẫn được
 tính vào kết quả, khiến điểm PR-AUC thấp hơn lượt tinh chỉnh offline chỉ chấm phần sau thời
 gian khởi động.
@@ -83,6 +84,6 @@ cờ; \textbf{độ bao phủ} (recall) là tỷ lệ gian lận được phát 
 hòa của precision và recall. ROC-AUC đo khả năng xếp hạng hai lớp qua các ngưỡng, còn
 PR-AUC là diện tích dưới đường precision--recall. Với dữ liệu fraudTrain chỉ có
 \num{0.58}\% giao dịch gian lận, mô hình luôn dự đoán ``không gian lận'' vẫn đạt độ chính
-xác tổng thể xấp xỉ \num{99.42}\%; do đó accuracy che khuất hiệu quả trên lớp hiếm. PR-AUC thể hiện rõ hơn
+xác tổng thể xấp xỉ \num{99.42}\%; do đó \textbf{accuracy che khuất hiệu quả trên lớp hiếm}. PR-AUC thể hiện rõ hơn
 sự đánh đổi giữa precision và recall trong trường hợp mất cân bằng này
 \cite{saito2015precisionrecall}.
