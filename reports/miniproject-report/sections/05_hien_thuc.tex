@@ -88,6 +88,21 @@ TaskManager gặp lỗi, Flink khởi động lại job tối đa \num{10} lần
 giây. Lệnh \texttt{make up} chỉ chạy \texttt{flink-submit} sau khi mọi dịch vụ đã ở trạng
 thái sẵn sàng.
 
+Hình~\ref{fig:ss_flink} là đồ thị job khi đang chạy trên giao diện Flink. Flink gộp
+(chain) các toán tử của Hình~\ref{fig:flink_job} thành \textbf{bốn đỉnh}: hai nguồn đọc
+\texttt{transactions.v1} và \texttt{labels.v1}, toán tử chính \texttt{fraud} kèm hai sink
+quyết định và cảnh báo, và sink DLQ. Hai nguồn nối tới \texttt{fraud} qua cạnh
+\textbf{\texttt{HASH}}, tức dữ liệu được phân phối lại theo \texttt{card\_id}; nhờ đó giao
+dịch và nhãn của cùng một thẻ đến cùng một phiên bản toán tử và dùng chung trạng thái.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{ss_flink_job}
+\caption[Đồ thị job trên giao diện Flink]{Đồ thị job \texttt{fraud-pipeline} ở trạng thái
+\texttt{RUNNING} trên giao diện Flink (cổng \num{8081}), với độ song song bằng \num{1}.}
+\label{fig:ss_flink}
+\end{figure}
+
 \section{Bộ sinh dữ liệu}
 \label{sec:generator}
 
@@ -163,7 +178,17 @@ generator với một nhân CPU đạt \num{9391} giao dịch mỗi giây, tức
 \textbf{Kịch bản minh họa.} Tùy chọn \texttt{--scenario impossible-travel} gửi hai giao dịch
 của một thẻ minh họa: một giao dịch tại New York và một giao dịch tại Los Angeles \num{10}
 phút sau đó. Mã của các giao dịch này mang tiền tố \texttt{demo-}, nhờ đó bước chấm điểm có
-thể loại chúng ra mà không cần thay đổi schema.
+thể loại chúng ra mà không cần thay đổi schema. Hình~\ref{fig:ss_demo} là kết quả truy vấn
+sau khi chạy kịch bản: giao dịch đầu được chấp nhận, giao dịch thứ hai bị chuyển sang
+\texttt{review} với lý do \texttt{IMPOSSIBLE\_TRAVEL}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{ss_clickhouse_demo}
+\caption[Kết quả kịch bản minh họa trong ClickHouse]{Quyết định cho hai giao dịch của kịch
+bản \texttt{impossible-travel}, truy vấn từ bảng \texttt{fraud.decisions} với \texttt{FINAL}.}
+\label{fig:ss_demo}
+\end{figure}
 
 \section{ClickHouse}
 \label{sec:clickhouse}
@@ -236,6 +261,21 @@ quyết định với \texttt{FINAL}. Với bảng quyết định, bản ghi đ
 \texttt{decided\_at} lớn nhất. TTL được tính theo \texttt{ingested\_at} với thời hạn \num{30} ngày, vì event time
 trong dữ liệu Sparkov thuộc giai đoạn 2019--2020.
 
+Hình~\ref{fig:ss_schema} cho thấy schema thực tế trong cơ sở dữ liệu \texttt{fraud}: mỗi
+topic có đúng bộ ba bảng Kafka engine, MV và bảng đích như Hình~\ref{fig:clickhouse_ingest}.
+Có thể thấy các trường thời gian và số tiền là \texttt{String} ở bảng Kafka, trở thành
+\texttt{Nullable} sau MV, và có kiểu cố định (\texttt{DateTime64}, \texttt{Decimal(18, 2)})
+ở bảng đích.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{ss_clickhouse_schema}
+\caption[Schema ClickHouse thực tế]{Schema của hai topic giao dịch và quyết định trong
+ClickHouse: bảng Kafka engine (nâu), MV (tím) và bảng đích (vàng). Bảng quyết định dùng
+\texttt{ReplacingMergeTree}.}
+\label{fig:ss_schema}
+\end{figure}
+
 \textbf{Các view đo độ trễ.} Do topic \texttt{decisions.v1} không chứa trường
 \texttt{produced\_at}, view \texttt{decision\_latency} nối bảng quyết định với bảng giao dịch
 theo \texttt{transaction\_id} để tính hiệu
@@ -263,6 +303,30 @@ Dashboard gồm sáu panel, tất cả đều truy vấn ClickHouse thông qua p
   \item \textbf{độ trễ hiển thị} (từ \texttt{produced\_at} đến lúc truy vấn được);
   \item \num{20} cảnh báo gần nhất.
 \end{itemize}
+
+Hình~\ref{fig:ss_grafana} và Hình~\ref{fig:ss_alerts} là dashboard trong một lần chạy minh
+họa ngắn với khoảng \num{2500} giao dịch, ở tốc độ khoảng \num{50} giao dịch mỗi giây. Điểm
+đầu tiên của biểu đồ độ trễ quyết định lên tới khoảng \num{17} giây vì generator bắt đầu gửi
+khi job vừa khởi động; các giao dịch đến trong lúc đó phải chờ. Sau khi job bắt kịp, độ trễ
+quyết định giảm về gần \num{0}, còn độ trễ hiển thị ổn định quanh \num{280} ms (p50) và
+\num{500} ms (p95). Đây là lần chạy minh họa, không phải thực nghiệm; số liệu đo chính thức
+nằm ở Chương~\ref{chap:danh_gia}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{ss_grafana_dashboard}
+\caption[Dashboard Grafana]{Dashboard \emph{Fraud pipeline} trong một lần chạy minh họa: tổng
+số sự kiện, tốc độ nạp, quyết định theo loại, độ trễ quyết định và độ trễ hiển thị.}
+\label{fig:ss_grafana}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{ss_grafana_alerts}
+\caption[Panel cảnh báo gần nhất]{Panel các cảnh báo gần nhất. Cột \texttt{details} lưu
+quãng đường và tốc độ suy ra, là bằng chứng cho luật di chuyển bất khả thi.}
+\label{fig:ss_alerts}
+\end{figure}
 
 \section{Gateway}
 \label{sec:gateway}
