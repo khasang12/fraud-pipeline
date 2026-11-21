@@ -1,19 +1,6 @@
 \chapter{Cơ sở lý thuyết}
 \label{chap:co_so}
 
-% Figures reused from the seminar deck. Beamer overlay keys become no-ops here, so each
-% figure shows its final, fully built state.
-\colorlet{structure.fg}{blue!60!black}
-\tikzset{
-  box/.style={draw, rounded corners=2pt, minimum height=7mm, minimum width=18mm,
-    align=center, font=\small},
-  flow/.style={-{Stealth[length=2mm]}, thick},
-  visible on/.style={},
-  alt/.code args={<#1>#2#3}{\pgfkeysalso{#3}},
-  ok/.style={green!50!black},
-  bad/.style={red!75!black},
-}
-
 \section{Thời gian sự kiện, trạng thái theo khóa và checkpoint}
 \label{sec:flink_khai_niem}
 Trong xử lý luồng, \textbf{thời gian sự kiện} (event time) là lúc sự việc xảy ra,
@@ -26,7 +13,6 @@ thời gian nhưng \emph{không bảo đảm tuyệt đối} rằng sẽ không 
 \begin{figure}[H]
 \centering
 \resizebox{0.45\textwidth}{!}{\input{../seminar-slides/figures/time-skew}}
-\vspace{4mm}
 \caption[Thời gian sự kiện và thời gian xử lý]{Thời gian sự kiện (trục ngang) và thời gian
 xử lý (trục dọc). Đường chéo là trường hợp lý tưởng; khoảng cách thẳng đứng đến đường thực tế
 là độ lệch (skew). Một thiết bị ngoại tuyến có thể gửi sự kiện trễ hàng giờ.}
@@ -39,7 +25,6 @@ cùng với trường hợp một sự kiện đến muộn hơn watermark.
 \begin{figure}[H]
 \centering
 \resizebox{0.9\textwidth}{!}{\input{../seminar-slides/figures/watermark}}
-\vspace{2mm}
 \caption[Watermark và sự kiện đến muộn]{Watermark với độ lệch thứ tự tối đa \num{5} giây:
 watermark bằng event time lớn nhất đã thấy trừ \num{5} giây. Khi watermark vượt \num{5} s,
 cửa sổ $[0, 5)$ đóng; sự kiện \num{3} s đến sau đó bị xem là đến muộn.}
@@ -70,7 +55,6 @@ thêm. Va chạm có thể gây dương tính giả, nhưng cấu trúc chuẩn 
   \foreach \i in {0,...,7} \node[font=\scriptsize] at (\i,-0.75) {\i};
   \node[font=\small, anchor=east] at (-0.7,0) {mảng bit};
 \end{tikzpicture}
-\vspace{2mm}
 \caption[Ví dụ Bloom filter với \num{8} bit]{Bloom filter \num{8} bit với ba hàm băm. Thêm A
 đặt các bit $\{1,4,6\}$, thêm B đặt $\{0,4,7\}$. Truy vấn C kiểm tra $\{1,4,7\}$: cả ba bit
 đều bằng 1 dù C chưa từng được thêm, đây là một \emph{dương tính giả}.}

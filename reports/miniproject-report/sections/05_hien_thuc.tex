@@ -141,7 +141,6 @@ tương tự thực tế khi chủ thẻ phát hiện và báo cáo gian lận s
     (1,-0.75) -- node[below=6pt, font=\footnotesize] {mô hình phải quyết định cho
     giao dịch A khi chưa biết nhãn của nó} (11,-0.75);
 \end{tikzpicture}
-\vspace{3mm}
 \caption[Mô phỏng nhãn đến trễ trong generator]{Nhãn của mỗi giao dịch được gửi sau
 \num{7} ngày theo event time. Trong khoảng đó, hệ thống chỉ có thể dựa vào luật và mô hình
 đã học từ các nhãn cũ hơn.}
@@ -195,7 +194,6 @@ truy vấn.
 \node[note, below=0.15cm of kafka] {ghi theo lô mỗi \num{500} ms};
 \node[note, below=0.15cm of mv] {bỏ qua dòng lỗi,\\không dừng nạp};
 \end{tikzpicture}
-\vspace{3mm}
 \caption[Luồng nạp dữ liệu vào ClickHouse]{Luồng nạp dữ liệu của một topic vào ClickHouse.
 Bốn topic còn lại đi theo cùng một mẫu.}
 \label{fig:clickhouse_ingest}
@@ -296,7 +294,6 @@ Hình~\ref{fig:gateway}.
 \node[font=\footnotesize, align=left, anchor=west] at (-1.6,-3.4)
   {Quá \num{200} ms: \emph{fail open} (cho giao dịch đi qua) và tăng bộ đếm.};
 \end{tikzpicture}
-\vspace{3mm}
 \caption[Đường đi của một yêu cầu qua gateway]{Đường đi của một yêu cầu qua gateway và quy
 tắc fail open.}
 \label{fig:gateway}
@@ -366,7 +363,7 @@ Chiến lược kiểm thử được chia thành ba tầng:
   \item \textbf{Kiểm thử đơn vị} (\texttt{tests/unit/}) bao phủ các bộ phát hiện, mô hình,
   generator, gateway và công cụ thực nghiệm. Do các bộ phát hiện được viết dưới dạng hàm
   thuần, không phụ thuộc vào Flink, các kiểm thử này chạy được mà không cần cluster.
-  \item \textbf{Kiểm thử hợp đồng} (\texttt{tests/contract/}) bảo đảm các JSON Schema trong
+  \item \textbf{Contract test} (\texttt{tests/contract/}) bảo đảm các JSON Schema trong
   \texttt{contracts/schemas/} khớp với các dataclass trong gói \texttt{contracts}. Schema được
   xem là đóng băng; mọi thay đổi phá vỡ tương thích phải được thực hiện qua một topic mới
   \texttt{*.v2}.
@@ -376,7 +373,7 @@ Chiến lược kiểm thử được chia thành ba tầng:
 \end{itemize}
 
 GitHub Actions chạy hai job cho mỗi pull request: job thứ nhất gồm \texttt{make lint test}
-(ruff, \texttt{mypy --strict}, kiểm thử đơn vị và kiểm thử hợp đồng); job thứ hai chạy
+(ruff, \texttt{mypy --strict}, kiểm thử đơn vị và contract test); job thứ hai chạy
 \texttt{make smoke} trên Docker.
 
 \section{Các lựa chọn bảo mật}

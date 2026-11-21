@@ -168,8 +168,17 @@ thành phần nào thực sự có ích.
 \textbf{Luồng ra quyết định.} Để hiểu các cách đánh giá bên dưới, cần nắm cách hệ thống tạo ra
 một quyết định. Hình~\ref{fig:e3_luong} mô tả trình tự xử lý một giao dịch trong job Flink:
 \begin{enumerate}
-  \item Ba \textbf{luật} (velocity, di chuyển bất khả thi, blacklist) xét giao dịch dựa trên
-  trạng thái của thẻ và sinh ra không, một hoặc nhiều \emph{cảnh báo}.
+  \item Ba \textbf{luật} xét giao dịch dựa trên lịch sử của thẻ và sinh ra không, một hoặc
+  nhiều \emph{cảnh báo} (định nghĩa chi tiết ở Mục~\ref{sec:detectors}):
+  \begin{itemize}
+    \item \textbf{Velocity} (tần suất giao dịch): cảnh báo khi thẻ có \emph{hơn \num{4} giao
+    dịch trong \num{1} giờ}, dấu hiệu thẻ đang bị dùng dồn dập.
+    \item \textbf{Di chuyển bất khả thi} (impossible travel): cảnh báo khi hai lần quẹt thẻ liên
+    tiếp ở hai nơi cách nhau xa đến mức chủ thẻ phải di chuyển \emph{nhanh hơn \num{900} km/h},
+    dấu hiệu thẻ bị sao chép.
+    \item \textbf{Danh sách đen} (blacklist): cảnh báo khi thẻ \emph{nằm trong danh sách các thẻ
+    đã bị báo cáo}, tra cứu bằng Bloom filter.
+  \end{itemize}
   \item \textbf{Mô hình} tính \emph{điểm rủi ro} trong khoảng $[0, 1]$ và lưu đặc trưng của
   giao dịch vào bộ đệm để học khi nhãn đến.
   \item Hàm \texttt{decide()} kết hợp cảnh báo và điểm thành một quyết định: \texttt{decline}
@@ -207,7 +216,6 @@ một quyết định. Hình~\ref{fig:e3_luong} mô tả trình tự xử lý m�
   {nhãn, $+7$ ngày (\texttt{labels.v1})} (6.6,-7.0);
 \node[font=\scriptsize, orange!80!black, anchor=west] at (6.75,-7.35) {cập nhật trọng số};
 \end{tikzpicture}
-\vspace{3mm}
 \caption[E3: trình tự ra quyết định cho một giao dịch]{Trình tự ra quyết định cho một giao dịch
 trong job Flink. Luật và mô hình chạy độc lập; \texttt{decide()} kết hợp kết quả của cả hai.}
 \label{fig:e3_luong}

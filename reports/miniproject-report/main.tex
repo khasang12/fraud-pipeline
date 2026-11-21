@@ -45,6 +45,20 @@
 \usepackage[table,xcdraw,dvipsnames]{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{arrows,arrows.meta,backgrounds,positioning,shapes.geometric,fit,calc,decorations.pathreplacing}
+% Styles shared with the seminar deck, so its figures can be \input here. Beamer overlay
+% keys become static: `visible on` always shows, and `alt=<N->` keeps the final style.
+\colorlet{structure.fg}{blue!60!black}
+\makeatletter
+\tikzset{
+  box/.style={draw, rounded corners=2pt, minimum height=7mm, minimum width=18mm,
+    align=center, font=\small},
+  flow/.style={-{Stealth[length=2mm]}, thick},
+  visible on/.style={},
+  alt/.code args={<#1>#2#3}{\in@{-}{#1}\ifin@\pgfkeysalso{#2}\else\pgfkeysalso{#3}\fi},
+  ok/.style={green!50!black},
+  bad/.style={red!75!black},
+}
+\makeatother
 \usepackage[most]{tcolorbox}
 \usepackage{listings}
 \usepackage{enumitem}
@@ -116,7 +130,7 @@
 \setcounter{secnumdepth}{4}
 
 \sloppy
-\captionsetup[figure]{labelfont={small,bf},textfont={small,it},belowskip=-1pt,aboveskip=-9pt}
+\captionsetup[figure]{labelfont={small,bf},textfont={small,it},belowskip=2pt,aboveskip=8pt}
 \captionsetup[table]{labelfont={small,bf},textfont={small,it},belowskip=-1pt,aboveskip=7pt}
 
 \setlength{\floatsep}{5pt plus 2pt minus 2pt}

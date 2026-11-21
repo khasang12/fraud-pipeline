@@ -31,7 +31,6 @@ biệt này trên cùng một chiếc thẻ.
     (stream) at (1.6,-1.9) {\textbf{Xử lý luồng}: từ chối\\ngay giao dịch đầu tiên};
   \draw[ok, -Stealth, thick] (stream) -- (0.7,-0.1);
 \end{tikzpicture}
-\vspace{3mm}
 \caption[Xử lý theo lô và xử lý luồng trên cùng một thẻ bị đánh cắp]{Cùng một quy tắc phát
 hiện, nhưng thời điểm áp dụng khác nhau. Mốc thời gian chỉ mang tính minh họa.}
 \label{fig:lo_va_luong}
@@ -88,7 +87,7 @@ Các nội dung sau \emph{nằm ngoài phạm vi} của đề tài:
 \begin{itemize}
   \item \textbf{Một hệ thống hoàn chỉnh:} luồng xử lý từ đầu đến cuối gồm Kafka, Flink,
   ClickHouse và Grafana, khởi chạy bằng \texttt{make env} và \texttt{make up} sau khi tải dữ
-  liệu, với các hợp đồng dữ liệu được kiểm thử tự động (Chương~\ref{chap:thiet_ke}
+  liệu, với các schema contract được kiểm thử tự động (Chương~\ref{chap:thiet_ke}
   và~\ref{chap:hien_thuc}).
   \item \textbf{Bốn thực nghiệm tái lập được:} E1--E4 đánh giá thông lượng, độ trễ, độ chính
   xác và hiệu quả của các luật cùng Bloom filter (Chương~\ref{chap:danh_gia} và
