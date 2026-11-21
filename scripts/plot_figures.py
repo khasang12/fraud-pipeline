@@ -87,6 +87,8 @@ LANG = "en"
 
 
 def translate(text: str) -> str:
+    if LANG != "vi":
+        return text
     if text in VI_EXACT:
         return VI_EXACT[text]
     for pattern, repl in VI_PATTERNS:
