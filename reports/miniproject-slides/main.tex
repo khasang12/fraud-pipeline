@@ -3,6 +3,7 @@
 % Build with `make` (latexmk + pdflatex).
 \documentclass[aspectratio=169,11pt]{beamer}
 \input{../seminar-slides/preamble}
+\usetikzlibrary{backgrounds, decorations.pathreplacing}
 \graphicspath{{figures/}{../seminar-slides/figures/}{../../docs/figures/}{../miniproject-report/images/}}
 % The seminar's \schoollogo checks figures/logo.png relative to this folder; point it at
 % the seminar's copy instead of duplicating the file.
@@ -50,11 +51,15 @@
       stays under 200 ms through 1,500 events/s.
     \item \textbf{E3:} model PR-AUC 0.216, ROC-AUC 0.825; rules add recall but many false
       positives on synthetic locations.
+    \item \textbf{E4:} Bloom filter FPR 0.99\% at 1M entries, matching the 1\% design;
+      a card-level blacklist has no signal on a replay (precision 0.77\%), so it stays off.
   \end{itemize}
   \note{0:45. Close with the measured outcome: the end-to-end Kappa pipeline runs on one
     laptop, but does not meet the 10,000-per-second target. Its stable latency region is
     around 1,000 events per second. The model supplies most of E3's signal; the rules add
-    some recall and many false positives on synthetic coordinates.}
+    some recall and many false positives on synthetic coordinates. E4 shows the Bloom
+    filter meets its 1 percent design; the blacklist itself carries no signal on replayed
+    data, so it is off by default.}
 \end{frame}
 
 \begin{frame}

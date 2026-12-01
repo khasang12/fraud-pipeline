@@ -1,78 +1,330 @@
 % Part A (Kha Sang): problem, architecture, infrastructure, demo, E1. Budget 7 min.
+% Diagrams are English ports of the report figures (miniproject-report/sections/01, 04, 05);
+% numbers come from docs/experiments.md and report chapter 6.
 
 \partslide{Part A: The system}{Kha Sang}{7 min}
 
-\begin{frame}{Problem and goals}
-  \begin{itemize}
-    \item \todo{Card fraud must be decided before the payment is approved: approve,
-      review or decline per transaction (README.md).}
-    \item \todo{Targets: p95 decision latency under 200 ms (README.md decision path),
-      10k events/s (team spec: docs/spec.md line 118, docs/experiments.md line 6).}
-    \item \todo{Constraint: everything runs on one laptop, Docker Desktop with 8 GB (spec
-      section 1, D13).}
-  \end{itemize}
-  \note{0:45. Includes the title and overview frames: introduce the team, then the problem
-    and the three targets.}
+\begin{frame}{Problem: decide before the payment is approved}
+  \centering
+  \resizebox{0.78\textwidth}{!}{%
+  \begin{tikzpicture}[x=0.75cm, y=1cm]
+    \draw[thick, -Stealth] (0,0) -- (13.6,0);
+    \draw[thick] (9.4,-0.15) -- (9.6,0.15) (9.6,-0.15) -- (9.8,0.15);
+    \foreach \x/\t in {0/09:00, 2.2/09:30, 4.4/10:30, 6.6/12:00, 11.6/06:00 next day}
+      \node[font=\scriptsize, below] at (\x,-0.15) {\t};
+    \node[circle, fill=black, inner sep=2.5pt,
+      label={[font=\small]above left:card stolen}] at (0,0) {};
+    \foreach \x in {0.7, 1.2, 2.0, 3.0, 3.9, 4.9, 5.8, 7.0, 7.9, 8.8}
+      \draw[bad, very thick] (\x,0) -- (\x,0.6);
+    \node[bad, font=\small, above] at (4.8,0.7) {fraudulent payments, one after another};
+    \node[bad, draw, very thick, rounded corners, font=\small, align=center]
+      (batch) at (11.6,1.9) {\textbf{Batch}: nightly report\\flags the card};
+    \draw[bad, -Stealth, thick] (batch) -- (11.6,0.1);
+    \node[bad, font=\small\bfseries] at (11.6,-1.05) {too late: dozens already passed};
+    \node[ok, draw, very thick, rounded corners, font=\small, align=center]
+      (stream) at (1.6,-1.9) {\textbf{Streaming}: decline\\the first payment};
+    \draw[ok, -Stealth, thick] (stream) -- (0.7,-0.1);
+  \end{tikzpicture}}
+  \par\smallskip
+  \begin{columns}[t]
+    \column{0.52\textwidth}
+    \small\textbf{Targets}
+    \begin{itemize}
+      \item p95 decision latency $<$ 200 ms (produced\_at to decided\_at)
+      \item 10,000 input transactions/s
+      \item precision, recall, PR-AUC against delayed labels
+    \end{itemize}
+    \column{0.44\textwidth}
+    \small\textbf{Constraint and output}
+    \begin{itemize}
+      \item one laptop, Docker Desktop with 8 GB
+      \item per transaction: \texttt{approve}, \texttt{review} or \texttt{decline}
+    \end{itemize}
+  \end{columns}
+  \note{0:45, including the title and overview. Introduce the team. A nightly batch job can
+    still flag a stolen card, but the thief has had a whole day. Streaming applies the same
+    rule to the first payment. Three targets: p95 decision latency under 200 milliseconds,
+    10,000 transactions per second, and detection quality measured against labels that
+    arrive seven days late. All of it on one laptop with 8 GB for Docker.}
 \end{frame}
 
-\begin{frame}{Architecture}
+\begin{frame}{Architecture: one log, one processing path}
   \centering
-  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{architecture.pdf}
-  \note{0:45. Walk left to right: generator and gateway, Kafka, Flink job, decisions back
-    to Kafka, ClickHouse and Grafana. Kappa: one log, one processing path.
-    \todo{Point out Kafka as the shared log; decision path (under 200 ms) vs.\ analytics
-    path (about 1 s) (README.md).}}
+  \resizebox{!}{0.86\textheight}{%
+  \begin{tikzpicture}[
+    comp/.style={draw, rounded corners=3pt, align=center, font=\small, fill=white,
+      minimum height=1.2cm, text width=2.8cm},
+    topic/.style={draw, font=\footnotesize, minimum width=2.6cm, minimum height=0.55cm,
+      fill=gray!8},
+    inner/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, fill=white,
+      text width=3.3cm, minimum height=1.05cm},
+    arr/.style={-Stealth, thick},
+    dec/.style={-Stealth, very thick, blue!65!black},
+    lab/.style={-Stealth, thick, dashed, orange!80!black},
+    ana/.style={-Stealth, thick, green!45!black}]
+  \node[comp] (gen) at (0,1.6) {\textbf{Generator}\\\footnotesize Sparkov replay\\
+    \footnotesize hashed card ids};
+  \node[comp] (gw) at (0,-1.6) {\textbf{Gateway}\\\footnotesize 50 probes/s\\
+    \footnotesize waits 200 ms, fails open};
+  \node[topic] (tx)  at (4.6,2.0)  {\texttt{transactions.v1}};
+  \node[topic] (lb)  at (4.6,1.1)  {\texttt{labels.v1}};
+  \node[topic] (dc)  at (4.6,0.2)  {\texttt{decisions.v1}};
+  \node[topic] (al)  at (4.6,-0.7) {\texttt{alerts.v1}};
+  \node[topic] (dl)  at (4.6,-1.6) {\texttt{dlq.v1}};
+  \node[draw, thick, rounded corners=3pt, fit=(tx)(dl), inner sep=6pt,
+    label={[font=\small\bfseries]above:Kafka}] (kafka) {};
+  \node[inner] (rules) at (9.6,2.15) {\textbf{Rules}\\velocity, travel, blacklist};
+  \node[inner] (model) at (9.6,0.3)  {\textbf{Model}\\online logistic\\regression};
+  \node[inner] (dec)   at (9.6,-1.6) {\texttt{decide()}\\approve, review,\\decline};
+  \node[draw, thick, rounded corners=3pt, fit=(rules)(dec), inner sep=6pt,
+    label={[font=\small\bfseries]above:Flink job}] (flink) {};
+  \begin{scope}[on background layer]
+    \fill[blue!5, rounded corners=3pt] (flink.south west) rectangle (flink.north east);
+  \end{scope}
+  \node[font=\scriptsize, align=center, below=2pt] at (flink.south)
+    {per-card state, checkpoint every 10 s};
+  \node[comp] (ch) at (4.6,-4.8) {\textbf{ClickHouse}\\\footnotesize Kafka engines,\\
+    \footnotesize MVs, latency views};
+  \node[comp] (gf) at (9.6,-4.8) {\textbf{Grafana}\\\footnotesize live dashboard,\\
+    \footnotesize 1--2 s refresh};
+  \draw[dec] (gen.east) -- (tx.west);
+  \draw[lab] ([yshift=-0.3cm]gen.east) -- (lb.west);
+  \node[font=\tiny, orange!80!black] at (2.15,1.43) {labels, +7 days};
+  \draw[dec] (gw.north east) -- (tx.west);
+  \draw[dec] (dc.west) -- (gw.east);
+  \draw[dec] (tx.east) -- (flink.west |- tx.east);
+  \draw[lab] (lb.east) -- (flink.west |- lb.east);
+  \draw[dec] (flink.west |- dc.east) -- (dc.east);
+  \draw[arr] (flink.west |- al.east) -- (al.east);
+  \draw[arr, red!70!black] (flink.west |- dl.east) -- (dl.east);
+  \draw[ana] (kafka.south) -- node[right, font=\scriptsize] {all 5 topics} (ch.north);
+  \draw[ana] (ch.east) -- (gf.west);
+  \begin{scope}[shift={(-1.2,-6.6)}, font=\scriptsize]
+    \draw[dec] (0,0) -- (0.8,0); \node[anchor=west] at (0.9,0)
+      {decision path: p95 under 200 ms up to 1,000 transactions/s};
+    \draw[lab] (0,-0.4) -- (0.8,-0.4); \node[anchor=west] at (0.9,-0.4)
+      {delayed labels: the model learns 7 days later};
+    \draw[ana] (0,-0.8) -- (0.8,-0.8); \node[anchor=west] at (0.9,-0.8)
+      {analytics path: about 1 s from event to dashboard};
+  \end{scope}
+  \end{tikzpicture}}
+  \note{0:45. Walk left to right. Generator and gateway write to Kafka, the one shared log.
+    The Flink job keys by card, runs rules and the model, and decide() writes back to Kafka.
+    Two paths read the same log: the blue decision path must answer in under 200 ms; the
+    green analytics path, ClickHouse and Grafana, can take about a second. Because both read
+    one log, no logic is written twice. That is the Kappa idea.}
 \end{frame}
 
-\begin{frame}{Decision path}
+\begin{frame}{Decision path: one round trip from the gateway}
   \centering
-  % trim is in pt of the 780x435 source: keeps the generator/gateway/Flink row down to
-  % the decisions.v1 lane.
-  \includegraphics[trim=15 195 15 46, clip, width=\textwidth]{architecture}
+  \resizebox{0.92\textwidth}{!}{%
+  \begin{tikzpicture}[
+    lane/.style={draw, rounded corners=2pt, font=\small, minimum width=2.4cm,
+      minimum height=0.8cm, fill=white},
+    msg/.style={-Stealth, thick},
+    lab/.style={font=\footnotesize, fill=white, inner sep=1pt}]
+  \node[lane] (g) at (0,0) {Gateway};
+  \node[lane] (k1) at (4,0) {\texttt{transactions.v1}};
+  \node[lane] (f) at (8,0) {Flink job};
+  \node[lane] (k2) at (12,0) {\texttt{decisions.v1}};
+  \foreach \n in {g,k1,f,k2} \draw[dashed, gray] (\n.south) -- ++(0,-3.0);
+  \draw[msg] (0,-0.9) -- node[lab, above] {\texttt{gw-} transaction} (4,-0.9);
+  \draw[msg] (4,-1.5) -- node[lab, above] {keyed by card} (8,-1.5);
+  \draw[msg] (8,-2.1) -- node[lab, above] {decision} (12,-2.1);
+  \draw[msg] (12,-2.7) -- node[lab, above] {read every partition} (0,-2.7);
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick]
+    (-0.3,-0.9) -- node[left=6pt, font=\footnotesize, align=right]
+    {round trip\\$\le$ 200 ms?} (-0.3,-2.7);
+  \end{tikzpicture}}
   \par\medskip
-  \todo{One line: transactions.v1 to Flink to decisions.v1, p95 under 200 ms (README.md).}
-  \note{0:45. Zoom on the blue arrows only: generator and gateway write transactions.v1,
-    the Flink job keys by card, runs rules and model, and decide() writes decisions.v1.
-    The gateway waits 200 ms, then fails open.}
+  \begin{itemize}\small
+    \item Over 200 ms: the gateway \textbf{fails open} (approves) and counts it; a slow
+      detector must not block a customer.
+    \item Probes cycle over 10,000 dedicated cards, so real card state is untouched.
+    \item Round-trip latency also includes the Kafka write and read; decision latency stops
+      at \texttt{decided\_at}.
+  \end{itemize}
+  \note{0:45. This is what a point-of-sale terminal would see. The gateway sends 50 probe
+    transactions per second, waits for the decision on decisions.v1, and fails open after
+    200 milliseconds. Decisions have no Kafka key, so the gateway reads every partition.
+    Tam measures this round trip in E2.}
 \end{frame}
 
 \begin{frame}{Life of one transaction}
-  \begin{itemize}
-    \item \todo{Topics in order: transactions.v1 to Flink (keyed by card) to alerts and
-      decisions.v1; labels.v1 arrive 7 days later in event time (spec section 4,
-      contracts/schemas/).}
-    \item \todo{Small TikZ timeline or reuse the box/flow styles from the seminar preamble.}
-    \item \todo{Contracts are frozen; breaking change = new topic version (CLAUDE.md).}
-  \end{itemize}
-  \note{0:30. Follow one card payment through the topics; stress the delayed label.}
+  \begin{columns}[c]
+    \column{0.5\textwidth}
+    \centering\scriptsize\setlength{\tabcolsep}{3pt}
+    \begin{tabular}{@{}lll@{}}
+      \toprule
+      Topic & Written by & Read by\\
+      \midrule
+      \texttt{transactions.v1} & generator, gateway & Flink, ClickHouse\\
+      \texttt{labels.v1} & generator & Flink, ClickHouse\\
+      \texttt{decisions.v1} & Flink & gateway, ClickHouse\\
+      \texttt{alerts.v1} & Flink & ClickHouse\\
+      \texttt{dlq.v1} & Flink & ClickHouse\\
+      \bottomrule
+    \end{tabular}
+    \column{0.48\textwidth}
+    \small
+    \begin{itemize}
+      \item Kafka key \texttt{card\_id}: one card's events stay in order in one partition.
+      \item Schema checked on read; bad records go to \texttt{dlq.v1}, the job keeps running.
+      \item Contracts are frozen: a breaking change means \texttt{*.v2}.
+    \end{itemize}
+  \end{columns}
+  \par\bigskip
+  \centering
+  \resizebox{0.9\textwidth}{!}{%
+  \begin{tikzpicture}[x=0.8cm, y=1cm,
+    txn/.style={circle, fill=blue!60!black, inner sep=1.8pt},
+    lab/.style={rectangle, fill=orange!80!black, inner sep=2.2pt},
+    arr/.style={-Stealth, thick, gray}]
+    \draw[thick, -Stealth] (0,0) -- (15,0) node[right, font=\footnotesize] {event time};
+    \foreach \x/\t in {1/day 1, 4/day 2, 7.5/\dots, 11/day 8, 14/day 9}
+      \node[font=\scriptsize, below] at (\x,-0.2) {\t};
+    \node[txn] (a) at (1,0) {};
+    \node[txn] (b) at (4,0) {};
+    \node[lab] (la) at (11,0) {};
+    \node[lab] (lb) at (14,0) {};
+    \draw[arr] (a) to[bend left=28] node[font=\scriptsize, above] {$+\,7$ days} (la);
+    \draw[arr] (b) to[bend left=28] node[font=\scriptsize, above] {$+\,7$ days} (lb);
+    \node[font=\scriptsize, blue!60!black] at (1,0.45) {transaction A};
+    \node[font=\scriptsize, blue!60!black] at (4,0.45) {transaction B};
+    \node[font=\scriptsize, orange!80!black] at (11,0.45) {label A};
+    \node[font=\scriptsize, orange!80!black] at (14,0.45) {label B};
+    \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick]
+      (1,-0.75) -- node[below=6pt, font=\footnotesize] {A must be decided without its
+      label} (11,-0.75);
+  \end{tikzpicture}}
+  \note{0:30. Components talk only through five topics, each with a frozen JSON Schema and
+    a matching dataclass. Follow card A: its transaction is decided at once, and its label
+    arrives seven days later in event time. Until then only the rules and what the model
+    learned from older labels can help. The generator sends a label for every row, so the
+    job reads two messages per transaction.}
 \end{frame}
 
-\begin{frame}{Infrastructure}
-  \begin{itemize}
-    \item \todo{Docker Compose stack, pinned images, ports on 127.0.0.1 (RUNBOOK.md, D13).}
-    \item \todo{Sparkov replay generator, card ids pseudonymised with HMAC (D1, D2).}
-    \item \todo{ClickHouse: Kafka engines, MVs with *OrNull parsers, ReplacingMergeTree
-      (D5, D6, D11).}
-    \item \todo{Grafana dashboard generated from code; gateway probes fail open after
-      200 ms (grafana/dashboards/build\_dashboard.py, docs/experiments.md E2).}
+\begin{frame}{Infrastructure: one Compose stack}
+  \begin{columns}[t]
+    \column{0.5\textwidth}
+    \centering\scriptsize
+    \begin{tabular}{@{}llr@{}}
+      \toprule
+      Service & Role & RAM limit\\
+      \midrule
+      \texttt{kafka} 4.3.2 & KRaft broker, shared log & 1500 MB\\
+      \texttt{jobmanager} 2.2.1 & coordinates the job & 1200 MB\\
+      \texttt{taskmanager} & runs Python operators & 2500 MB\\
+      \texttt{clickhouse} 26.8 & analytics storage & 1500 MB\\
+      \texttt{grafana} 13.2.5 & live dashboard & 768 MB\\
+      \texttt{generator} & Sparkov replay & 384 MB\\
+      \texttt{gateway} & round-trip probes & 256 MB\\
+      \bottomrule
+    \end{tabular}
+    \column{0.47\textwidth}
+    \small
+    \begin{itemize}
+      \item Images pinned to exact versions; ports bound to \texttt{127.0.0.1}.
+      \item \texttt{make env} then \texttt{make up}: the whole stack from two commands.
+      \item Card number replaced by HMAC-SHA256 with a secret key; plain SHA-256 could be
+        brute-forced. Customer PII dropped on read.
+      \item PyFlink in \textbf{thread} mode, 5 ms bundles: the default could batch for 1 s,
+        already over the 200 ms budget.
+    \end{itemize}
+  \end{columns}
+  \note{0:45. One sentence per point, the why first. Exact image tags make runs
+    reproducible. Ports listen only on localhost. Sparkov card numbers are a small space, so
+    we use a keyed hash. And PyFlink's defaults would batch Python calls for up to a second,
+    so we use thread mode with 5-millisecond bundles.}
+\end{frame}
+
+\begin{frame}{Analytics path: Kafka to ClickHouse to Grafana}
+  \centering
+  \resizebox{0.95\textwidth}{!}{%
+  \begin{tikzpicture}[
+    box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize,
+      minimum height=1.1cm, text width=2.9cm, fill=white},
+    arr/.style={-Stealth, thick},
+    note/.style={font=\footnotesize, align=center, text width=2.6cm}]
+  \node[box] (topic) {Kafka topic\\\texttt{transactions.v1}};
+  \node[box, right=0.7cm of topic] (kafka) {Kafka engine\\table\\(raw strings)};
+  \node[box, right=0.7cm of kafka] (mv) {MV\\\texttt{*OrNull} + \texttt{WHERE}};
+  \node[box, right=0.7cm of mv] (target) {Target table\\(Replacing)-\\MergeTree};
+  \node[box, right=0.7cm of target] (graf) {Grafana\\6 panels, 2 s};
+  \draw[arr] (topic) -- (kafka);
+  \draw[arr] (kafka) -- (mv);
+  \draw[arr] (mv) -- (target);
+  \draw[arr] (target) -- (graf);
+  \node[note, below=0.15cm of kafka] {flush every 500 ms};
+  \node[note, below=0.15cm of mv] {skips bad rows,\\never stalls};
+  \node[note, below=0.15cm of target] {dedup on merge\\or \texttt{FINAL}};
+  \end{tikzpicture}}
+  \par\medskip
+  \begin{itemize}\small
+    \item A throwing MV makes ClickHouse re-read the same batch forever and stop that topic,
+      so parsers use \texttt{*OrNull} and filter with \texttt{WHERE}.
+    \item Flink writes at least once; \texttt{ReplacingMergeTree} plus \texttt{FINAL} removes
+      duplicates after a recovery.
+    \item The dashboard is generated by \texttt{build\_dashboard.py}; UI edits are disabled.
   \end{itemize}
-  \note{1:15. One sentence per bullet; the why matters more than the what.}
+  \note{0:30. ClickHouse reads Kafka directly, no extra service. One bad message must not
+    stall a topic, so the materialized views never throw. After a recovery Flink may write a
+    decision twice; ReplacingMergeTree keeps one, and the latency view reads with FINAL.
+    The dashboard lives in Git like code.}
 \end{frame}
 
 \begin{frame}{Demo}
-  \centering
-  \todo{Grafana screenshot (figures/) or live demo clip: make replay, make demo
-    (impossible-travel pair), kill a TaskManager and show recovery (RUNBOOK.md).}
-  \note{1:30. Record the demo separately and cut it in, or show a screenshot and
-    narrate.}
+  \begin{columns}[c]
+    \column{0.55\textwidth}
+    \small
+    \begin{enumerate}
+      \item \texttt{make replay RATE=50}: events/s, decisions and latency panels move.
+      \item \texttt{make demo}: same card in New York, then Los Angeles 10 min later.
+        Second payment raises \texttt{IMPOSSIBLE\_TRAVEL} and goes to \texttt{review}.
+      \item \texttt{docker compose kill taskmanager} during a replay: the TaskManager
+        restarts, the job restores from its checkpoint, every transaction still gets a
+        decision.
+      \item A malformed message lands in \texttt{dlq.v1}; the pipeline keeps running.
+    \end{enumerate}
+    \column{0.42\textwidth}
+    \begin{block}{Where to look}
+      \small Grafana \emph{Fraud pipeline} dashboard: \emph{Latest 20 alerts},
+      \emph{Decisions by type}, \emph{Decision latency}. Flink UI for the restart.
+    \end{block}
+  \end{columns}
+  \note{1:30. Recorded clip cut into the video, following RUNBOOK.md "Live demo script":
+    make reset and make up beforehand, then replay at 50 per second, the impossible-travel
+    pair, and killing the TaskManager. Narrate what each Grafana panel shows.}
 \end{frame}
 
 \begin{frame}{E1: Throughput}
-  \centering
-  \includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{fig_e1_scaling.png}
-  \par\smallskip
-  \todo{About 3.2k decisions/s per TaskManager, at least 7.2k with three (experiments.md E1).}
-  \note{1:30. Read the figure: processed rate and p95 per step, one line per
-    TaskManager count. 10k/s was not reached on one laptop; say why.
-    \todo{Lesson: one GIL per TaskManager; scale out, not up (D8, D18).}}
+  \begin{columns}[c]
+    \column{0.58\textwidth}
+    \centering
+    \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{fig_e1_scaling.png}
+    \column{0.4\textwidth}
+    \centering\scriptsize
+    \begin{tabular}{@{}rrr@{}}
+      \toprule
+      TMs & Sustained & vs.\ 1 TM\\
+      \midrule
+      1 & 3,046--3,425/s & 1.0$\times$\\
+      2 & 5,620--5,794/s & $\approx$1.8$\times$\\
+      3 & $\geq$7,238/s & $\geq$2.2$\times$\\
+      \bottomrule
+    \end{tabular}
+    \par\medskip
+    \begin{itemize}\small
+      \item One TaskManager = one Python interpreter, one GIL: scale out, not up.
+      \item 10,000/s not reached: the generator shares 11 CPUs and sent only 7,772/s.
+      \item Keeping up $\neq$ meeting latency: p95 is 4--5 s at 5,000--7,500/s.
+    \end{itemize}
+  \end{columns}
+  \note{1:30. Each line is one TaskManager count; the panels show processed rate and p95
+    per load step. One TaskManager sustains about 3,200 decisions per second, two about 1.8
+    times that, three at least 7,200. The three-TaskManager number is a lower bound: at the
+    10,000 step the generator, sharing the laptop's 11 CPUs, sent only 7,772 per second.
+    Throughput scales with processes because each PyFlink TaskManager has one GIL. Keeping
+    up with load does not mean meeting the latency target: p95 was 4 to 5 seconds at 5,000
+    and 7,500 per second. Each configuration ran once. Tam now shows where latency holds.}
 \end{frame}

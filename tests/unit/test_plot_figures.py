@@ -70,3 +70,10 @@ def test_e2_figure_from_committed_summary(tmp_path: Path) -> None:
     out = tmp_path / "e2.png"
     plot_figures.plot_e2_latency(ROOT / "docs" / "figures" / "e2_summary.json", out)
     assert out.stat().st_size > 0
+
+
+def test_translate_keeps_english_unless_vi(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(plot_figures, "LANG", "en")
+    assert plot_figures.translate("Legitimate") == "Legitimate"
+    monkeypatch.setattr(plot_figures, "LANG", "vi")
+    assert plot_figures.translate("Legitimate") == "Hợp lệ"
