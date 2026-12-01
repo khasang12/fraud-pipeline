@@ -1,45 +1,130 @@
 % Part B (Nguyễn Văn Tâm): rules, decide(), E2, E4. Budget 6 min.
+% Numbers come from docs/experiments.md (E2, E4) and docs/spec.md section 9 (D15-D20).
 
 \partslide{Part B: Rules and latency}{Nguyễn Văn Tâm}{6 min}
 
 \begin{frame}{Rules per card}
-  \begin{itemize}
-    \item \todo{Velocity: more than 4 transactions in 1 h (D17, flink-job/job/detectors.py).}
-    \item \todo{Impossible travel: faster than 900 km/h between two transactions; sends
-      to review, not decline (D17).}
-    \item \todo{Bloom blacklist, off by default (D15, D20).}
-    \item \todo{Why the team-doc thresholds were tuned: offline replay of fraudTrain (D17).}
+  \centering\small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{4.3cm}
+      >{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{3.2cm}@{}}
+    \toprule
+    Rule & Fires when & State per card & Team spec $\to$ built\\
+    \midrule
+    Velocity & more than 4 transactions in 1 h & event times of the last hour
+      & $>5$ in 60 s $\to$ $>4$ in 1 h\\
+    Impossible travel & two card-present payments imply $>900$ km/h
+      & last card-present location & decline $\to$ review\\
+    Blacklist & card id is in a Bloom filter (1M cards, 1\% FPR)
+      & none (filter per operator) & decline $\to$ review, off by default\\
+    \bottomrule
+  \end{tabular}
+  \par\bigskip
+  \begin{itemize}\small
+    \item Each detector is a pure function \texttt{(txn, state) $\to$ (alert, state)};
+      Flink keeps the state per card, with a 24 h TTL.
+    \item Thresholds were re-tuned by replaying fraudTrain (1.3M rows) through the
+      detectors offline: at 60 s, velocity never fired.
   \end{itemize}
-  \note{1:30. Detectors are pure functions of (txn, state); keyed state per card.}
+  \note{1:30. Three rules, all keyed by card. Velocity keeps the event times of the last
+    hour and fires above four. Impossible travel keeps the last card-present location and
+    fires above 900 kilometres per hour. The blacklist is a Bloom filter lookup, no per-card
+    state. Each detector is a pure function of the transaction and its state, so it is unit
+    tested without Flink; Flink stores the state per card with a 24-hour TTL. Last column:
+    we changed the team spec after replaying all of fraudTrain offline. Velocity at 5 in 60
+    seconds gave zero alerts; at more than 4 in one hour it gives 595 alerts at 21 percent
+    precision, 37 times the base rate. Impossible travel and blacklist only send to review,
+    for reasons we see in E4.}
 \end{frame}
 
 \begin{frame}{decide(): from signals to a decision}
-  \begin{itemize}
-    \item \todo{Score >= 0.65 declines; score >= 0.10 or any rule alert reviews; else
-      approve (D19, D20, flink-job/job/decision.py).}
-    \item \todo{Small diagram or table of the three outcomes.}
-    \item \todo{Thresholds tuned with harness/tune\_thresholds.py (D19).}
+  \centering
+  \begin{tikzpicture}[node distance=7mm and 12mm]
+    \node[box, minimum width=34mm] (in) {rule alerts\\+ model score $s$};
+    \node[box, right=of in, minimum width=30mm] (q1) {$s \geq 0.65$?};
+    \node[box, below=of q1, minimum width=30mm] (q2) {$s \geq 0.10$\\or any rule alert?};
+    \node[box, below=of q2, minimum width=30mm] (ap) {\textbf{approve}};
+    \node[box, right=16mm of q1, bad, very thick, minimum width=26mm] (de) {\textbf{decline}};
+    \node[box, right=16mm of q2, draw=orange!80!black, text=orange!80!black, very thick,
+      minimum width=26mm] (re) {\textbf{review}};
+    \draw[flow] (in) -- (q1);
+    \draw[flow] (q1) -- node[above, font=\scriptsize] {yes} (de);
+    \draw[flow] (q1) -- node[left, font=\scriptsize] {no} (q2);
+    \draw[flow] (q2) -- node[above, font=\scriptsize] {yes} (re);
+    \draw[flow] (q2) -- node[left, font=\scriptsize] {no} (ap);
+  \end{tikzpicture}
+  \par\bigskip
+  \begin{itemize}\small
+    \item No rule declines on its own: a rule alert can only send to review.
+    \item Thresholds tuned offline (\texttt{harness/tune\_thresholds.py}): 0.10 has the best
+      F1; 0.65 has the highest precision, which falls above it.
   \end{itemize}
-  \note{1:00. Keep it to the rule; the accuracy trade-off belongs to Part C.}
+  \note{1:00. decide() is a few lines. A model score of 0.65 or more declines. Otherwise,
+    a score of 0.10 or more, or any rule alert, sends the payment to review. Everything
+    else is approved. So rules never decline alone; the model alone can. Both thresholds
+    came from an offline sweep on fraudTrain: 0.10 maximises F1, and 0.65 is the most
+    precise point, so a higher decline threshold buys nothing. What that does to accuracy
+    is Part C; here the point is that the decision is one cheap function per event.}
 \end{frame}
 
 \begin{frame}{E2: Latency}
   \centering
-  \includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{fig_e2_latency.png}
+  \includegraphics[height=0.5\textheight]{fig_e2_latency.png}
   \par\smallskip
-  \todo{200 ms target holds up to 1,000 events/s (experiments.md E2, e2\_summary.json).}
-  \note{2:00. Explain p50/p95/p99 and the gateway fail-open count.
-    \todo{Knee between 1,500 and 2,000 events/s; tails come in bursts; visibility latency
-    flat at about 275 ms (docs/experiments.md E2).}}
+  \footnotesize
+  \begin{columns}[t]
+    \column{0.48\textwidth}
+    \begin{itemize}
+      \item \textbf{Holds 200 ms up to 1,000 events/s}: p95 37 ms, p99 137 ms.
+      \item \textbf{Knee at 1,500--2,000/s}: p99 488 ms, then p95 518 ms.
+    \end{itemize}
+    \column{0.48\textwidth}
+    \begin{itemize}
+      \item Gateway fails open on 0.3\% of probes at 1,000/s, 24\% at 2,000/s.
+      \item ClickHouse visibility flat at about 275 ms at every rate.
+    \end{itemize}
+  \end{columns}
+  \note{2:00. Setup: one TaskManager, rate steps from 250 to 3,000 events per second, two
+    minutes each, three repeats on a fresh stack; the lines are the median. The gateway
+    sends 50 probes per second and fails open after 200 milliseconds. Up to 1,000 per
+    second, p95 stays under 40 ms and p99 around 100 to 140: the target holds. At 1,500,
+    p95 is still 90 but p99 is near half a second. From 2,000 p95 passes half a second and
+    the gateway fails open on a quarter of the probes: that is the knee, about half of the
+    3,000 to 3,300 per second capacity from E1, which is what queueing theory predicts:
+    latency explodes before throughput saturates. The tail comes in bursts of several
+    seconds, not every 10 seconds, so checkpoints are not the cause. The shaded band is the
+    spread between repeats; above 2,000 it is wide, so those points mean overload, not a
+    stable operating point. The analytics path, Kafka to a queryable ClickHouse row, is
+    flat at 275 ms whatever the load.}
 \end{frame}
 
 \begin{frame}{E4: Rules and Bloom filter}
   \centering
-  \includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{fig_e4_rules_bloom.png}
+  \includegraphics[height=0.5\textheight]{fig_e4_rules_bloom.png}
   \par\smallskip
-  \todo{Bloom FPR 0.99\% at 1M entries, matches the 1\% design (experiments.md E4).}
-  \note{1:30. The filter works; the data has no report date, so the blacklist cannot
-    carry signal here.
-    \todo{Blacklist precision stays near the 0.58\% base rate on a replay (issue \#15,
-    D20, docs/figures/e4\_summary.json).}}
+  \footnotesize
+  \begin{columns}[t]
+    \column{0.48\textwidth}
+    \begin{itemize}
+      \item \textbf{Bloom filter works}: FPR 0.99\% at 999,381 entries (design 1\%),
+        1.2 MB, loads in 4.5 s.
+      \item Velocity: 595 alerts at 21.3\% precision.
+    \end{itemize}
+    \column{0.48\textwidth}
+    \begin{itemize}
+      \item \textbf{Blacklist has no signal here}: 38\% of rows at 0.77\%, near the 0.58\%
+        base rate. The data has no report date.
+      \item Impossible travel: 1.13\%, because merchant locations are synthetic.
+    \end{itemize}
+  \end{columns}
+  \note{1:30. E4 runs offline: all of fraudTrain through the job's own detectors, no
+    Flink. Right: the Bloom filter. With 381 real cards, no false positives; with a
+    million decoys added, 0.99 percent of a million random probes hit, matching the 1
+    percent design, in 1.2 megabytes. Left: the rules. Velocity is the useful one, 21
+    percent precision. The blacklist lists half of the fraud cards and fires on 38 percent
+    of rows at 0.77 percent precision: a card's transactions are mostly legitimate, and
+    without a report date we flag the card before its fraud too. Impossible travel fires
+    on Sparkov's merchant jitter, not real travel. That is why both only send to review,
+    and why E1 to E3 run with the blacklist empty. Hand over: the model does most of the
+    work, Phương.}
 \end{frame}
